@@ -385,7 +385,8 @@ button:not(:disabled):active {
   background: rgba(255, 255, 255, 0.2);
 }
 
-.zone[data-status="locked"] {
+.zone[data-status="locked"],
+.zone[data-status="passed"] {
   opacity: 0.48;
   filter: saturate(0.32);
   box-shadow: none;
@@ -433,9 +434,9 @@ button:not(:disabled):active {
 .seg-btn {
   border: 0;
   background: transparent;
-  min-width: 38px;
-  min-height: 38px;
-  padding: 4px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 10px;
   border-radius: 9px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -451,9 +452,9 @@ button:not(:disabled):active {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 68px;
+  min-width: 78px;
   min-height: 44px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--surface);
@@ -465,6 +466,23 @@ button:not(:disabled):active {
   background: #2c5f4c;
   border-color: #2c5f4c;
   color: #ffffff;
+}
+
+.pass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border-color: var(--ink);
+  color: var(--ink);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .reset-btn {
@@ -502,10 +520,10 @@ button:not(:disabled):active {
 @media (max-width: 440px) {
   .topbar { gap: 6px; }
   .brand-row strong { font-size: 0.96rem; }
-  .console { gap: 5px; padding: 5px; }
-  .seg-btn { min-width: 34px; padding: 4px 6px; }
-  .award-btn { min-width: 56px; padding: 6px 8px; }
-  .reset-btn { padding: 6px 8px; font-size: 0.92rem; }
+  .console { gap: 6px; padding: 5px; }
+  .award-btn { min-width: 68px; padding: 6px 10px; }
+  .pass-btn { min-width: 56px; padding: 6px 8px; font-size: 0.9rem; }
+  .reset-btn { padding: 6px 10px; font-size: 0.94rem; }
   .zone-inner { padding: 10px; }
 }
 
@@ -521,12 +539,15 @@ button:not(:disabled):active {
   .console { min-height: 50px; padding: 4px 6px; }
 }
 
-/* Floating toast (never shifts layout) */
+/* Floating toast (Top Layer via popover="manual" when supported; never shifts layout) */
 .toast {
   position: fixed;
+  inset: auto;
   left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -539,7 +560,10 @@ button:not(:disabled):active {
   z-index: 40;
   max-width: calc(100vw - 24px);
 }
-.toast[hidden] { display: none; }
+.toast:popover-open {
+  display: inline-flex;
+}
+.toast[hidden] { display: none !important; }
 .toast-undo {
   min-width: auto;
   min-height: 32px;
@@ -625,7 +649,8 @@ p { margin: 0.35rem 0; line-height: 1.55; font-size: 0.94rem; }
   padding-block: 4px;
 }
 
-.pref-row label {
+.pref-row label,
+.pref-row .pref-label {
   font-size: 0.94rem;
   font-weight: 500;
   flex: 1;

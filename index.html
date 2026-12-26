@@ -75,14 +75,12 @@
       </div>
 
       <section class="console" id="hostConsole" aria-label="Host controls">
-        <div class="count-switch" role="group" id="countGroup" aria-label="Zones">
-          <button type="button" id="count2" class="seg-btn" data-set-count="2" aria-pressed="false" dir="ltr">2</button>
-          <button type="button" id="count3" class="seg-btn" data-set-count="3" aria-pressed="false" dir="ltr">3</button>
-          <button type="button" id="count4" class="seg-btn" data-set-count="4" aria-pressed="true" dir="ltr">4</button>
-        </div>
-
         <button type="button" id="award" class="award-btn" disabled aria-label="Add 1 point to winner">
           <span id="awardText" dir="ltr">+1</span>
+        </button>
+
+        <button type="button" id="passBtn" class="pass-btn" hidden aria-label="Pass turn to next zone">
+          <span id="passText" dir="ltr">→ 2</span>
         </button>
 
         <button type="button" id="reset" class="reset-btn" aria-label="Reset round">
@@ -128,7 +126,7 @@
     </div>
 
     <div id="srStatus" class="sr-only" role="status" aria-live="polite"></div>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden>
       <span id="toastText"></span>
       <button type="button" id="toastUndo" class="toast-undo" data-text="undo" hidden>Undo</button>
     </div>
@@ -149,14 +147,23 @@
 
     <section class="guide-section">
       <h3 data-text="howTitle">How to play</h3>
-      <p data-text="howStep1">Place one phone or tablet flat on the table and choose 2, 3, or 4 zones in the center bar.</p>
+      <p data-text="howStep1">Place one phone or tablet flat on the table. Open ? to switch between 2, 3, or 4 zones without accidental taps during play.</p>
       <p data-text="howStep2">First press locks instantly using high-resolution timing, lights up that zone, and plays its distinct chime. Later presses show how many milliseconds behind they were.</p>
-      <p data-text="howStep3">Tap +1 to award a point to the winner, then tap Reset (or press Space) for the next question. A brief 120 ms guard prevents accidental hold-over taps.</p>
+      <p data-text="howStep3">Tap +1 to award a point and start the next round right away, tap Pass to hand the turn to the runner-up if the first player missed, or tap Reset (Space / Enter). A 120 ms guard prevents hold-over taps.</p>
       <p data-text="howKeys">Desktop keys: A / L / Q / P (or 1–4) to buzz, Space or Enter to reset, ? for help, Esc to close.</p>
     </section>
 
     <section class="prefs-section">
       <h3 data-text="prefsTitle">Preferences</h3>
+
+      <div class="pref-row">
+        <span class="pref-label" data-text="zoneCountLabel">Number of zones</span>
+        <div class="count-switch" role="group" id="countGroup" aria-label="Number of zones">
+          <button type="button" id="count2" class="seg-btn" data-set-count="2" aria-pressed="false" dir="ltr">2</button>
+          <button type="button" id="count3" class="seg-btn" data-set-count="3" aria-pressed="false" dir="ltr">3</button>
+          <button type="button" id="count4" class="seg-btn" data-set-count="4" aria-pressed="true" dir="ltr">4</button>
+        </div>
+      </div>
 
       <div class="pref-row">
         <label for="labelMode" data-text="labelStyle">Zone labels</label>
@@ -183,7 +190,7 @@
         <label for="wakeLockToggle" data-text="wakeLockLabel">Keep screen awake</label>
         <input id="wakeLockToggle" type="checkbox">
       </div>
-      <p class="pref-note" id="wakeLockNote" data-text="audioNote">Chimes are synthesized offline with Web Audio. If your device is on silent mode or locked, audio may be muted; no silent audio loop is ever used to keep the screen awake.</p>
+      <p class="pref-note" id="wakeLockNote" data-text="audioNote">Audio may be muted if your device silent switch is on. Keep screen awake depends on browser support.</p>
 
       <div class="preview-chimes">
         <span class="preview-label" data-text="testChimes">Test chimes</span>

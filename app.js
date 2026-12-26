@@ -7,15 +7,11 @@ const STATE_KEY = APP_SLUG + '.state';
 const SCHEMA_VERSION = 1;
 const RESET_GUARD_MS = 120;
 const AWARD_DEBOUNCE_MS = 220;
-const ZONE_KEYS = [
-  ['a', '1'],
-  ['l', '2'],
-  ['q', '3'],
-  ['p', '4']
-];
+const ZONE_LETTER_KEYS = ['a', 'l', 'q', 'p'];
 const KEY_HINTS = ['A', 'L', 'Q', 'P'];
 const NUMBER_LABELS = ['1', '2', '3', '4'];
 const LETTER_LABELS = ['A', 'B', 'C', 'D'];
+const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
 const DEFAULT_STATE = () => ({
   schemaVersion: SCHEMA_VERSION,
@@ -75,15 +71,16 @@ let state = loadState();
 // Round runtime state (transient, not persisted)
 let winner = null;           // null or zoneIndex (0..3)
 let winnerTime = 0;          // performance.now() timestamp of first lock
-let roundOpenAt = performance.now();
 let guardUntil = 0;          // brief post-reset guard against accidental hold-over presses
 let guardTimer = null;
 let lastAwardAt = 0;
 let deltas = [null, null, null, null]; // ms behind winner for each zone
+let passedZones = new Set(); // zones that already yielded turn in current round
 let toastTimer = null;
 let undoHandler = null;
 let clearConfirmTimer = null;
 let wakeLockSentinel = null;
+let wakeLockFailed = false;
 
 function isRoundIdle() {
   return winner === null && state.scores.every(s => s === 0);
@@ -131,6 +128,19 @@ for (const [code, text] of Object.entries(messages)) {
 // Show release version with Beta tag (keeping RELEASE clean for SW & tooling)
 el('version').textContent = RELEASE + ' · Beta';
 
+function hideToast() {
+  const box = el('toast');
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  undoHandler = null;
+  if (typeof box.hidePopover === 'function') {
+    try { box.hidePopover(); } catch {}
+  }
+  box.hidden = true;
+}
+
 function showToast(text, onUndo) {
   const box = el('toast');
   const label = el('toastText');
@@ -140,11 +150,10 @@ function showToast(text, onUndo) {
   undoHandler = typeof onUndo === 'function' ? onUndo : null;
   undoBtn.hidden = !undoHandler;
   box.hidden = false;
-  toastTimer = setTimeout(() => {
-    box.hidden = true;
-    undoHandler = null;
-    toastTimer = null;
-  }, undoHandler ? 4200 : 1800);
+  if (typeof box.showPopover === 'function') {
+    try { box.showPopover(); } catch {}
+  }
+  toastTimer = setTimeout(hideToast, undoHandler ? 4200 : 1800);
 }
 
 function announce(text) {
@@ -168,11 +177,14 @@ function renderZone(index) {
   const keyHint = el('keyHint' + index);
   const chimeChip = el('chime' + index);
 
+  const active = activeZones();
+  const displayPos = active.indexOf(index);
+  const visible = displayPos !== -1;
+
   badge.textContent = label;
-  keyHint.textContent = KEY_HINTS[index];
+  keyHint.textContent = visible ? KEY_HINTS[index] + ' · ' + (displayPos + 1) : KEY_HINTS[index];
   scoreEl.textContent = String(state.scores[index]);
 
-  const visible = activeZones().includes(index);
   if (chimeChip) {
     chimeChip.textContent = visible ? label : NUMBER_LABELS[index];
     chimeChip.hidden = !visible;
@@ -189,9 +201,13 @@ function renderZone(index) {
   } else if (winner === index) {
     status = 'winner';
     statusText = t.firstPlace;
-    deltaText = '0 ms';
+    deltaText = deltas[index] !== null ? '+' + deltas[index] + ' ms' : '0 ms';
   } else if (winner !== null) {
-    if (deltas[index] !== null && state.showDelta) {
+    if (passedZones.has(index)) {
+      status = 'passed';
+      statusText = t.lockedState;
+      deltaText = deltas[index] !== null && state.showDelta ? '+' + deltas[index] + ' ms' : '\u00a0';
+    } else if (deltas[index] !== null && state.showDelta) {
       status = 'late';
       statusText = t.lockedState;
       deltaText = '+' + deltas[index] + ' ms';
@@ -206,6 +222,37 @@ function renderZone(index) {
   btn.setAttribute('aria-label', formatText(t.zoneAria, { zone: label, status: statusText, score: state.scores[index] }));
   stateEl.textContent = statusText;
   deltaEl.textContent = deltaText;
+}
+
+function nextRunnerUp() {
+  if (winner === null) return null;
+  let best = null;
+  let bestDelta = Infinity;
+  for (const idx of activeZones()) {
+    if (idx === winner || passedZones.has(idx)) continue;
+    const d = deltas[idx];
+    if (d !== null && d < bestDelta) {
+      bestDelta = d;
+      best = idx;
+    }
+  }
+  return best;
+}
+
+function updateWakeLockUI() {
+  const toggle = el('wakeLockToggle');
+  const note = el('wakeLockNote');
+  const t = dict();
+  if (!wakeLockSupported) {
+    state.wakeLock = false;
+    toggle.checked = false;
+    toggle.disabled = true;
+    if (note) note.textContent = t.wakeLockUnsupported;
+    return;
+  }
+  toggle.disabled = false;
+  toggle.checked = state.wakeLock;
+  if (note) note.textContent = wakeLockFailed ? t.wakeLockUnsupported : t.audioNote;
 }
 
 function renderBoard() {
@@ -233,6 +280,15 @@ function renderBoard() {
   );
   el('awardText').textContent = winner === null ? '+1' : '+1 · ' + zoneLabel(winner);
 
+  const runnerUp = nextRunnerUp();
+  const passBtn = el('passBtn');
+  passBtn.hidden = runnerUp === null;
+  if (runnerUp !== null) {
+    const nextLabel = zoneLabel(runnerUp);
+    el('passText').textContent = formatText(t.passBtn, { zone: nextLabel });
+    passBtn.setAttribute('aria-label', formatText(t.passAria, { zone: nextLabel }));
+  }
+
   const resetBtn = el('reset');
   resetBtn.dataset.active = String(winner !== null);
   el('resetText').textContent = winner === null ? t.resetRound : t.nextRound;
@@ -247,7 +303,7 @@ function renderBoard() {
   el('labelMode').value = state.labelMode;
   el('orientMode').value = state.orientMode;
   el('showDelta').checked = state.showDelta;
-  el('wakeLockToggle').checked = state.wakeLock;
+  updateWakeLockUI();
 }
 
 function translate() {
@@ -299,6 +355,7 @@ function triggerBuzz(zoneIndex, eventTime) {
       ? eventTime
       : now;
     deltas = [null, null, null, null];
+    passedZones.clear();
     if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
       BuzzerAudio.playWin(zoneIndex);
     }
@@ -311,12 +368,12 @@ function triggerBuzz(zoneIndex, eventTime) {
   }
 
   // Subsequent presses by other players record millisecond gap without overriding winner
-  if (zoneIndex !== winner && deltas[zoneIndex] === null) {
+  if (zoneIndex !== winner && !passedZones.has(zoneIndex) && deltas[zoneIndex] === null) {
     const pressTime = typeof eventTime === 'number' && eventTime >= winnerTime && eventTime <= now + 50
       ? eventTime
       : now;
     deltas[zoneIndex] = Math.max(1, Math.round(pressTime - winnerTime));
-    renderZone(zoneIndex);
+    renderBoard();
   }
 }
 
@@ -324,8 +381,8 @@ function resetRound(playSound = true) {
   const now = performance.now();
   winner = null;
   winnerTime = 0;
-  roundOpenAt = now;
   deltas = [null, null, null, null];
+  passedZones.clear();
   guardUntil = now + RESET_GUARD_MS;
 
   if (guardTimer) clearTimeout(guardTimer);
@@ -341,6 +398,26 @@ function resetRound(playSound = true) {
   announce(dict().announceReady);
 }
 
+function passToRunnerUp() {
+  const next = nextRunnerUp();
+  if (next === null) return;
+  const prevWinner = winner;
+  const prevPassed = new Set(passedZones);
+  passedZones.add(prevWinner);
+  winner = next;
+  if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
+    BuzzerAudio.playWin(next);
+  }
+  renderBoard();
+  const label = zoneLabel(next);
+  announce(formatText(dict().passedToast, { zone: label }));
+  showToast(formatText(dict().passedToast, { zone: label }), () => {
+    winner = prevWinner;
+    passedZones = prevPassed;
+    renderBoard();
+  });
+}
+
 function awardWinner() {
   if (winner === null) return;
   const now = performance.now();
@@ -354,8 +431,8 @@ function awardWinner() {
   if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
     BuzzerAudio.playAward();
   }
-  renderBoard();
   const label = zoneLabel(target);
+  resetRound(false);
   showToast(formatText(dict().awardedToast, { zone: label, score: state.scores[target] }), () => {
     state.scores[target] = previous;
     lastAwardAt = 0;
@@ -381,27 +458,38 @@ function hideClearConfirm() {
 }
 
 async function syncWakeLock() {
-  const note = el('wakeLockNote');
+  if (!wakeLockSupported) {
+    state.wakeLock = false;
+    updateWakeLockUI();
+    return;
+  }
   if (!state.wakeLock) {
+    wakeLockFailed = false;
     if (wakeLockSentinel) {
       const current = wakeLockSentinel;
       wakeLockSentinel = null;
       await current.release().catch(() => {});
     }
+    updateWakeLockUI();
     return;
   }
-  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') {
-    if (note) note.textContent = dict().audioNote;
+  if (document.visibilityState !== 'visible') {
+    updateWakeLockUI();
     return;
   }
   try {
     wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockFailed = false;
     wakeLockSentinel.addEventListener('release', () => {
       wakeLockSentinel = null;
     });
   } catch {
     wakeLockSentinel = null;
+    wakeLockFailed = true;
+    state.wakeLock = false;
+    saveState();
   }
+  updateWakeLockUI();
 }
 
 async function shareApp() {
@@ -450,6 +538,7 @@ for (const n of [2, 3, 4]) {
 }
 
 el('award').onclick = awardWinner;
+el('passBtn').onclick = passToRunnerUp;
 el('reset').onclick = () => resetRound(true);
 
 el('soundToggle').onclick = () => {
@@ -509,12 +598,7 @@ el('confirmClearScores').onclick = () => {
 
 el('toastUndo').onclick = () => {
   const fn = undoHandler;
-  undoHandler = null;
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  el('toast').hidden = true;
+  hideToast();
   if (fn) fn();
 };
 
@@ -559,21 +643,31 @@ document.addEventListener('keydown', event => {
   if (helpDialog.open || inForm) return;
 
   const lower = event.key.toLowerCase();
-  if (lower === ' ' || (lower === 'enter' && targetTag !== 'button')) {
+  const inBoard = Boolean(event.target?.closest?.('#board'));
+  if (lower === ' ' || (lower === 'enter' && (targetTag !== 'button' || inBoard || winner !== null))) {
     event.preventDefault();
     if (!event.repeat) resetRound(true);
     return;
   }
 
   if (event.repeat) return;
-  for (let i = 0; i < ZONE_KEYS.length; i++) {
-    if (ZONE_KEYS[i].includes(lower)) {
-      if (activeZones().includes(i)) {
-        event.preventDefault();
-        triggerBuzz(i, performance.now());
-      }
-      return;
+
+  // Dynamic 1–4 mapping follows currently active zones (2-zone: 1→zone0, 2→zone2; 3-zone: 1→zone0, 2→zone2, 3→zone3)
+  if (lower >= '1' && lower <= '4') {
+    const active = activeZones();
+    const mapped = active[Number(lower) - 1];
+    if (mapped !== undefined) {
+      event.preventDefault();
+      triggerBuzz(mapped, performance.now());
     }
+    return;
+  }
+
+  // Letter keys stay bound to physical seat positions (A / L / Q / P)
+  const letterIdx = ZONE_LETTER_KEYS.indexOf(lower);
+  if (letterIdx !== -1 && activeZones().includes(letterIdx)) {
+    event.preventDefault();
+    triggerBuzz(letterIdx, performance.now());
   }
 });
 
@@ -605,6 +699,7 @@ el('crashRecover').onclick = () => {
   winner = null;
   winnerTime = 0;
   deltas = [null, null, null, null];
+  passedZones.clear();
   const bar = el('crashBar');
   if (bar) bar.hidden = true;
   translate();

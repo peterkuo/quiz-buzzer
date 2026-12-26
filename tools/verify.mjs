@@ -360,10 +360,20 @@ test('audio module uses Web Audio synthesis only with zero silent keep-alive loo
   assert.match(code, /close\s*\(/);
 });
 
-test('version display shows v001 · Beta and pure-text TaiOne byline without altering version.js', () => {
-  assert.equal(read('version.js').trim(), "const RELEASE = 'v001';");
+test('version display shows release · Beta and pure-text TaiOne byline without altering version.js format', () => {
+  assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.match(read('app.js'), /RELEASE\s*\+\s*'\s*·\s*Beta'/);
   assert.match(read('index.html'), /class="byline">by TaiOne<\/small>/);
   assert.match(read('index.html'), /href="https:\/\/peterkuo\.github\.io\/webApps\/"/);
   assert.match(read('index.html'), /id="feedback"[^>]*href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=quiz-buzzer&amp;lang=en"/);
+});
+
+test('zone count selector is inside help dialog to prevent accidental taps and toast uses Top Layer popover', () => {
+  const html = read('index.html');
+  assert.match(html, /<dialog\b[^>]*id="helpDialog"[\s\S]*?id="countGroup"[\s\S]*?<\/dialog>/);
+  const hostConsole = html.match(/<section\b[^>]*id="hostConsole"[\s\S]*?<\/section>/)?.[0] || '';
+  assert.ok(hostConsole.length > 0);
+  assert.doesNotMatch(hostConsole, /id="countGroup"/);
+  assert.match(html, /id="toast"[^>]*popover="manual"/);
+  assert.match(read('app.js'), /active\[Number\(lower\)\s*-\s*1\]/);
 });

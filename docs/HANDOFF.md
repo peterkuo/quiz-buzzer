@@ -2,7 +2,7 @@
 
 ## 目標與使用情境
 
-- 產品：**四區實體搶答鈴（Quiz Buzzer）**，`v001 · Beta`。
+- 產品：**四區實體搶答鈴（Quiz Buzzer）**，`v002 · Beta`。
 - 使用情境：一支手機或平板平放桌面，2 / 3 / 4 位玩家圍坐四周各自面向自己的扇區進行派對／課堂搶答。
 - 目標裝置：全裝置（行動觸控優先，桌面滑鼠與鍵盤 `A/L/Q/P`、`1–4`、`Space/Enter`、`?`、`Esc`、`Ctrl/⌘+S` 皆完整支援）。
 - 必要硬體：觸控螢幕或滑鼠鍵盤；音效透過 Web Audio 離線合成；Screen Wake Lock 為選用增強（無靜音音訊循環）。
@@ -33,9 +33,9 @@
 
 ## 本次更新的通用偏好與範本同步狀態
 
-- 查核日期：`2026-12-25`
-- 依據：已完整閱讀 `webapp-kit` 的 `AGENTS.md`、`START.md`、`docs/TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md` 與 `template/`。
-- 套用版本：`v001`（頁首顯示 `v001 · Beta`，`version.js` 為 `const RELEASE = 'v001';`）。
+- 查核日期：`2026-12-26`
+- 依據：已完整閱讀 `webapp-kit` 的 `AGENTS.md`、`START.md`、`docs/TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md` 與 `template/`，並完成 `docs/REVIEW.md` Top 3 與關鍵 Bug 修繕。
+- 套用版本：`v002`（頁首顯示 `v002 · Beta`，`version.js` 為 `const RELEASE = 'v002';`）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
 
@@ -67,7 +67,18 @@ node tools/stability-smoke.mjs quiz-buzzer
 
 ## 已測項目與結果、實機待測項目
 
-- **自動化與靜態驗收（2026-12-25，全部通過）**：
+- **自動化與靜態驗收（2026-12-26，`v002 · Beta` 依 `docs/REVIEW.md` 修繕後，全部通過）**：
+  - **本輪修繕摘要（`v002`）**：
+    1. 修正 2／3 區模式桌機數字鍵 `1–4` 依 `activeZones()` 動態對應（桌機鍵盤提示同步顯示 `A · 1` / `Q · 2` / `P · 3`），並修正滑鼠點擊按鈕後焦點殘留導致按 `Enter` 無法重設回合的 Bug；清除未使用的 `roundOpenAt` 死變數。
+    2. 將低頻 `[2 | 3 | 4]` 人數切換移入「？」偏好設定頂端（防激戰誤觸並釋放手機中央控制條熱區 ≥ 44px）；升級 `+1` 點擊後直接加分並自動進入下一輪（附 Undo），並新增答錯改判給亞軍補答的 `→ {zone}` 轉移按鈕（附 Undo）。
+    3. 修正 `#wakeLockToggle` 在不支援 `navigator.wakeLock` 或 `request()` 失敗時假打勾問題（自動禁用／取消勾選並顯示不支援提示），並將 `#wakeLockNote` 精簡為白話提醒；同步補齊 18 語系。
+    4. 落實 R098 Top Layer Toast（`popover="manual"`），確保「？」對話框開啟時分享與清空分數 Undo 提示不被 backdrop 遮擋。
+    5. 重建 `offline.html`（`v002`）。
+  - `node --test tools/verify.mjs`：22/22 PASS（含新增 `countGroup` 移入 `helpDialog`、`popover="manual"` 與動態數字鍵映射驗證）。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs quiz-buzzer`：PASS（0 error, 0 warn）。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs quiz-buzzer`：PASS（5/5 gates）。
+  - 無頭瀏覽器 CDP E2E 實測（0 錯誤）：2/3 人數字鍵對應、`Enter` 聚焦按鈕重設、亞軍補答轉移與 Undo、`+1` 自動進下一輪與 Undo、Top Layer Toast 於開啟 `helpDialog` 時可見、手機 `390×844` 中央條按鈕 ≥ 44px 且零水平溢位。
+- **既有基線驗收（2026-12-25，`v001 · Beta`）**：
   - `node --test tools/verify.mjs`：21/21 PASS（18 語系、`directory-names.json`、單檔離線版白名單、`sw.js` 雙快取隔離、GoatCounter 路徑隔離、歷史索引、`audio.js` 零靜音循環、`v001 · Beta` + `by TaiOne`）。
   - `node tools/stability-lint.mjs quiz-buzzer`：PASS（0 error, 0 warn）。
   - `node tools/stability-smoke.mjs quiz-buzzer`：PASS（5/5 gates：clean-load、corrupt-storage、3 viewports overflow、offline-mode、rapid-clicks）。

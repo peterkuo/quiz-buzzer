@@ -4,14 +4,14 @@ Live site: [https://peterkuo.github.io/quiz-buzzer/](https://peterkuo.github.io/
 
 A tactile, zero-dependency tabletop quiz buzzer for phones, tablets, and desktop browsers. Place one device flat on the table, choose **2**, **3**, or **4** high-contrast zones, and let players race to buzz in first with millisecond lockout and distinct synthesized chimes.
 
-> Currently released as **`v001 · Beta`** (core buzzer, lockout timing, synthesized chimes, scoring, 18 languages, and offline single-file HTML are ready for testing).
+> Currently released as **`v002 · Beta`** (core buzzer, lockout timing, synthesized chimes, scoring, runner-up pass, 18 languages, and offline single-file HTML are ready for testing).
 
 ## Features
 
-- **2 / 3 / 4 tactile zones**: Switch instantly in the center host bar. Top-row zones rotate 180° to face opposite players (or toggle all upright for projectors and laptops inside **?**).
+- **2 / 3 / 4 tactile zones**: Switch between 2, 3, or 4 zones inside **?** Preferences (kept off the main play bar to prevent accidental taps during play). Top-row zones rotate 180° to face opposite players (or toggle all upright for projectors and laptops inside **?**).
 - **Millisecond first-press lockout**: Uses `pointerdown` and `performance.now()` with multi-touch support so the first press locks instantly, lights up, and ignores accidental bounces. Subsequent presses show how many milliseconds behind (`+XXX ms`) without overriding the winner.
 - **Distinct Web Audio chimes**: Four offline synthesized desk-bell tones (no external audio files, zero silent keep-alive loops). Includes a one-tap mute button and chime preview inside **?**.
-- **Simple scoring & host reset**: Tap **+1** to award a point to the current winner (with Undo toast), then tap **Reset / Next round** (or press `Space`). A brief 120 ms post-reset guard prevents accidental hold-over triggers.
+- **One-tap scoring, runner-up pass & host reset**: Tap **+1** to award a point to the current winner and immediately start the next round (with Undo toast). If the first player misses, tap **→** to pass the turn to the runner-up (with Undo), or tap **Reset / Next round** (`Space` / `Enter`). A brief 120 ms post-reset guard prevents accidental hold-over triggers.
 - **Reset all scores safely**: Inside **?**, clearing scores uses a two-step confirmation plus Undo.
 - **Desktop keyboard shortcuts**: `A / L / Q / P` (or `1–4`) to buzz, `Space` / `Enter` to reset, `?` for Help, `Esc` to close, `Ctrl+S` / `⌘S` to download the offline HTML.
 - **Screen Wake Lock (optional)**: Uses the standard Screen Wake Lock API when enabled inside **?**; never uses silent audio loops.
