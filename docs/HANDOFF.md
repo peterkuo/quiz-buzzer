@@ -2,7 +2,7 @@
 
 ## 目標與使用情境
 
-- 產品：**四區實體搶答鈴（Quiz Buzzer）**，`v002 · Beta`。
+- 產品：**四區實體搶答鈴（Quiz Buzzer）**，本機 `v003 · Beta`。
 - 使用情境：一支手機或平板平放桌面，2 / 3 / 4 位玩家圍坐四周各自面向自己的扇區進行派對／課堂搶答。
 - 目標裝置：全裝置（行動觸控優先，桌面滑鼠與鍵盤 `A/L/Q/P`、`1–4`、`Space/Enter`、`?`、`Esc`、`Ctrl/⌘+S` 皆完整支援）。
 - 必要硬體：觸控螢幕或滑鼠鍵盤；音效透過 Web Audio 離線合成；Screen Wake Lock 為選用增強（無靜音音訊循環）。
@@ -33,6 +33,12 @@
 
 ## 本次更新的通用偏好與範本同步狀態
 
+- 2026-12-28 v003 依共用原文與本案定案核對，R227 r1（#3144）、R219 r3、R220 r2、R221 r2、R223 r3、R224 r2、R225 r1、R204 r3。[任務與能力矩陣](../tools/test-profile.json) 列 18 組軟體操作與 6 組待實機。沒有精確最佳化或可編輯分享草稿。屬同機聚會搶答，無對弈母版。反查未見直接引用，回合邏輯留本案。
+- 讓答復原限同輪並同步播報，換輪撤掉舊回呼。加分及清分復原獨立，支援對話框內操作。比分在支援 Web Locks 的瀏覽器內按操作合併，偏好逐欄寫入。無 Web Locks 時僅建議單分頁。沒有將即時搶答輪次跨頁同步。
+- 語言選單移至說明頂部，短橫向分欄，復原熱區至少 44px。離線網址按 URL 原值開啟，歷史版保留舊目錄連結相容。首次預覽已編 v003。無對外發布或目錄更新。
+
+### 前版紀錄
+
 - 查核日期：`2026-12-26`
 - 依據：已完整閱讀 `webapp-kit` 的 `AGENTS.md`、`START.md`、`docs/TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md` 與 `template/`，並完成 `docs/REVIEW.md` Top 3 與關鍵 Bug 修繕。
 - 套用版本：`v002`（頁首顯示 `v002 · Beta`，`version.js` 為 `const RELEASE = 'v002';`）。
@@ -48,6 +54,7 @@
 node tools/icons.mjs
 node tools/prepare-preview.mjs
 node --test tools/verify.mjs
+node tools/state-test.mjs
 node tools/preview.mjs
 ```
 
@@ -63,9 +70,11 @@ node tools/stability-smoke.mjs quiz-buzzer
 - 擁有者／儲存庫：`peterkuo/quiz-buzzer`（Public）
 - 分支與 Pages：`main` 根目錄
 - 正式網址：`https://peterkuo.github.io/quiz-buzzer/`
-- 發布狀態：實作與本機驗收進行中（注意 `gh-throttle` 冷卻時間至 `2026-12-25T08:25:36.172Z`）。
+- 發布狀態：v003 僅供本機驗收，獨立複驗與發布分開辦理。
 
 ## 已測項目與結果、實機待測項目
+
+- 2026-12-28 v003 Chrome：同輪、換輪 0.5 秒與 4.8 秒及連續兩輪，含按鍵復原、換人數。兩頁 12 輪並行與另 36 輪正反序、同步、同區加分及重載，清分後送舊通知仍為零。一次等待畫面比分逾時，後續重跑及逐筆讀寫壓測未重現，獨立複驗須保留此情境。固定種子 100 輪、桌機至 4K、手機直橫與平板、德文、阿語、離線單檔與含中文空白路徑已測。下列實機項目仍待驗，模擬不計入。
 
 - **自動化與靜態驗收（2026-12-26，`v002 · Beta` 依 `docs/REVIEW.md` 修繕後，全部通過）**：
   - **本輪修繕摘要（`v002`）**：

@@ -4,7 +4,7 @@ Live site: [https://peterkuo.github.io/quiz-buzzer/](https://peterkuo.github.io/
 
 A tactile, zero-dependency tabletop quiz buzzer for phones, tablets, and desktop browsers. Place one device flat on the table, choose **2**, **3**, or **4** high-contrast zones, and let players race to buzz in first with millisecond lockout and distinct synthesized chimes.
 
-> Currently released as **`v002 · Beta`** (core buzzer, lockout timing, synthesized chimes, scoring, runner-up pass, 18 languages, and offline single-file HTML are ready for testing).
+> **`v003 · Beta`** includes round-specific pass undo and shared score updates.
 
 ## Features
 
@@ -13,6 +13,7 @@ A tactile, zero-dependency tabletop quiz buzzer for phones, tablets, and desktop
 - **Distinct Web Audio chimes**: Four offline synthesized desk-bell tones (no external audio files, zero silent keep-alive loops). Includes a one-tap mute button and chime preview inside **?**.
 - **One-tap scoring, runner-up pass & host reset**: Tap **+1** to award a point to the current winner and immediately start the next round (with Undo toast). If the first player misses, tap **→** to pass the turn to the runner-up (with Undo), or tap **Reset / Next round** (`Space` / `Enter`). A brief 120 ms post-reset guard prevents accidental hold-over triggers.
 - **Reset all scores safely**: Inside **?**, clearing scores uses a two-step confirmation plus Undo.
+- **Undo scope**: A pass can only be undone in its own round. Undoing a point leaves the current winner in place. Tabs share saved points, but each tab runs its own live round. Use one tab for scoring in browsers without Web Locks.
 - **Desktop keyboard shortcuts**: `A / L / Q / P` (or `1–4`) to buzz, `Space` / `Enter` to reset, `?` for Help, `Esc` to close, `Ctrl+S` / `⌘S` to download the offline HTML.
 - **Screen Wake Lock (optional)**: Uses the standard Screen Wake Lock API when enabled inside **?**; never uses silent audio loops.
 - **18 languages**: English default with full UI translations including RTL Arabic (`ar`).
@@ -50,6 +51,7 @@ Use Node.js 22.15+ or 24+ and Git from the project root:
 node tools/icons.mjs
 node tools/prepare-preview.mjs
 node --test tools/verify.mjs
+node tools/state-test.mjs
 node tools/preview.mjs
 ```
 

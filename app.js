@@ -21,6 +21,7 @@ const DEFAULT_STATE = () => ({
   orientMode: 'table',
   showDelta: true,
   wakeLock: false,
+  scoreEpoch: 0,
   scores: [0, 0, 0, 0]
 });
 
@@ -62,6 +63,7 @@ function loadState() {
     orientMode,
     showDelta,
     wakeLock,
+    scoreEpoch: Number.isSafeInteger(parsed.scoreEpoch) ? parsed.scoreEpoch : 0,
     scores
   };
 }
@@ -78,6 +80,8 @@ let deltas = [null, null, null, null]; // ms behind winner for each zone
 let passedZones = new Set(); // zones that already yielded turn in current round
 let toastTimer = null;
 let undoHandler = null;
+let undoScope = null;
+let roundId = 0;
 let clearConfirmTimer = null;
 let wakeLockSentinel = null;
 let wakeLockFailed = false;
@@ -109,10 +113,38 @@ function zoneLabel(index) {
     : NUMBER_LABELS[displayPos];
 }
 
-function saveState() {
-  state.schemaVersion = SCHEMA_VERSION;
-  safeStorageSet(STATE_KEY, JSON.stringify(state));
+// Each tab owns its live round. Only merge intentional edits into shared storage.
+let memoryOnly = false;
+function editState(edit) {
+  function commit() {
+    const latest = memoryOnly ? state : loadState();
+    const changed = edit(latest);
+    if (changed !== false && !memoryOnly) {
+      memoryOnly = !safeStorageSet(STATE_KEY, JSON.stringify(latest));
+    }
+    syncScores(latest);
+  }
+  if (!memoryOnly && navigator.locks) {
+    return navigator.locks.request(STATE_KEY, commit);
+  }
+  commit();
 }
+
+function savePreference(key) {
+  const value = state[key];
+  editState(latest => { latest[key] = value; });
+}
+
+function syncScores(latest) {
+  if (state.scoreEpoch !== latest.scoreEpoch && undoScope === 'score') hideToast();
+  state.scores = latest.scores;
+  state.scoreEpoch = latest.scoreEpoch;
+  renderBoard();
+}
+
+window.addEventListener('storage', event => {
+  if (!memoryOnly && (event.key === STATE_KEY || event.key === null)) syncScores(loadState());
+});
 
 // Language setup
 const language = el('language');
@@ -135,24 +167,33 @@ function hideToast() {
     toastTimer = null;
   }
   undoHandler = null;
+  undoScope = null;
   if (typeof box.hidePopover === 'function') {
     try { box.hidePopover(); } catch {}
   }
   box.hidden = true;
 }
 
-function showToast(text, onUndo) {
+function moveToast() {
+  const box = el('toast');
+  const parent = helpDialog.open ? helpDialog : el('srStatus').parentElement;
+  if (box.parentElement !== parent) parent.append(box);
+  if (!box.hidden && typeof box.showPopover === 'function') {
+    try { box.showPopover(); } catch {}
+  }
+}
+
+function showToast(text, onUndo, scope = 'score') {
   const box = el('toast');
   const label = el('toastText');
   const undoBtn = el('toastUndo');
   if (toastTimer) clearTimeout(toastTimer);
   label.textContent = text;
   undoHandler = typeof onUndo === 'function' ? onUndo : null;
+  undoScope = undoHandler ? scope : null;
   undoBtn.hidden = !undoHandler;
   box.hidden = false;
-  if (typeof box.showPopover === 'function') {
-    try { box.showPopover(); } catch {}
-  }
+  moveToast();
   toastTimer = setTimeout(hideToast, undoHandler ? 4200 : 1800);
 }
 
@@ -334,7 +375,7 @@ function translate() {
     fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
   }
 
-  const other = el('otherApps');
+  const other = el('moreApps');
   if (other) {
     other.setAttribute('aria-label', t.otherAppsAria);
   }
@@ -378,6 +419,8 @@ function triggerBuzz(zoneIndex, eventTime) {
 }
 
 function resetRound(playSound = true) {
+  roundId++;
+  if (undoScope === 'pass') hideToast();
   const now = performance.now();
   winner = null;
   winnerTime = 0;
@@ -402,6 +445,7 @@ function passToRunnerUp() {
   const next = nextRunnerUp();
   if (next === null) return;
   const prevWinner = winner;
+  const passRound = roundId;
   const prevPassed = new Set(passedZones);
   passedZones.add(prevWinner);
   winner = next;
@@ -412,39 +456,47 @@ function passToRunnerUp() {
   const label = zoneLabel(next);
   announce(formatText(dict().passedToast, { zone: label }));
   showToast(formatText(dict().passedToast, { zone: label }), () => {
+    if (roundId !== passRound) return;
     winner = prevWinner;
     passedZones = prevPassed;
     renderBoard();
-  });
+    const message = passedZones.size ? dict().passedToast : dict().announceWinner;
+    announce(formatText(message, { zone: zoneLabel(winner) }));
+  }, 'pass');
 }
 
 function awardWinner() {
   if (winner === null) return;
   const now = performance.now();
-  if (now - lastAwardAt < AWARD_DEBOUNCE_MS) return;
+  if (lastAwardAt && now - lastAwardAt < AWARD_DEBOUNCE_MS) return;
   lastAwardAt = now;
 
   const target = winner;
-  const previous = state.scores[target];
-  state.scores[target] = Math.min(99999, previous + 1);
-  saveState();
   if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
     BuzzerAudio.playAward();
   }
   const label = zoneLabel(target);
   resetRound(false);
-  showToast(formatText(dict().awardedToast, { zone: label, score: state.scores[target] }), () => {
-    state.scores[target] = previous;
-    lastAwardAt = 0;
-    saveState();
-    renderBoard();
+  const nextRound = roundId;
+  editState(latest => {
+    const epoch = latest.scoreEpoch;
+    const added = latest.scores[target] < 99999;
+    if (added) latest.scores[target]++;
+    if (roundId !== nextRound || undoScope === 'pass') return;
+    showToast(formatText(dict().awardedToast, { zone: label, score: latest.scores[target] }), added ? () => {
+      lastAwardAt = 0;
+      editState(current => {
+        if (current.scoreEpoch !== epoch || !current.scores[target]) return false;
+        current.scores[target]--;
+      });
+    } : null);
   });
 }
 
 function setZoneCount(nextCount) {
   if (![2, 3, 4].includes(nextCount) || state.zoneCount === nextCount) return;
   state.zoneCount = nextCount;
-  saveState();
+  savePreference('zoneCount');
   resetRound(false);
 }
 
@@ -487,7 +539,7 @@ async function syncWakeLock() {
     wakeLockSentinel = null;
     wakeLockFailed = true;
     state.wakeLock = false;
-    saveState();
+    savePreference('wakeLock');
   }
   updateWakeLockUI();
 }
@@ -513,7 +565,18 @@ async function shareApp() {
       return;
     }
   } catch {}
-  showToast(url);
+  const field = document.createElement('textarea');
+  field.value = url;
+  field.readOnly = true;
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  helpDialog.append(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch {}
+  field.remove();
+  el('shareBtn').focus({ preventScroll: true });
+  showToast(copied ? t.copiedToast : url);
 }
 
 // Wire controls
@@ -543,32 +606,32 @@ el('reset').onclick = () => resetRound(true);
 
 el('soundToggle').onclick = () => {
   state.soundOn = !state.soundOn;
-  saveState();
+  savePreference('soundOn');
   if (!state.soundOn && typeof BuzzerAudio !== 'undefined') BuzzerAudio.suspend();
   renderBoard();
 };
 
 el('labelMode').onchange = event => {
   state.labelMode = event.target.value === 'letters' ? 'letters' : 'numbers';
-  saveState();
+  savePreference('labelMode');
   renderBoard();
 };
 
 el('orientMode').onchange = event => {
   state.orientMode = event.target.value === 'upright' ? 'upright' : 'table';
-  saveState();
+  savePreference('orientMode');
   renderBoard();
 };
 
 el('showDelta').onchange = event => {
   state.showDelta = Boolean(event.target.checked);
-  saveState();
+  savePreference('showDelta');
   renderBoard();
 };
 
 el('wakeLockToggle').onchange = event => {
   state.wakeLock = Boolean(event.target.checked);
-  saveState();
+  savePreference('wakeLock');
   syncWakeLock();
 };
 
@@ -584,15 +647,18 @@ el('clearScores').onclick = () => {
 };
 
 el('confirmClearScores').onclick = () => {
-  const backup = state.scores.slice();
-  state.scores = [0, 0, 0, 0];
-  saveState();
   hideClearConfirm();
-  renderBoard();
-  showToast(dict().scoresCleared, () => {
-    state.scores = backup;
-    saveState();
-    renderBoard();
+  editState(latest => {
+    const backup = latest.scores.slice();
+    latest.scores = [0, 0, 0, 0];
+    const epoch = ++latest.scoreEpoch;
+    syncScores(latest);
+    showToast(dict().scoresCleared, () => {
+      editState(current => {
+        if (current.scoreEpoch !== epoch) return false;
+        current.scores = current.scores.map((n, i) => Math.min(99999, n + backup[i]));
+      });
+    });
   });
 };
 
@@ -623,9 +689,13 @@ window.addEventListener('languagechange', () => {
 el('help').onclick = () => {
   hideClearConfirm();
   helpDialog.showModal();
+  moveToast();
 };
 
-helpDialog.addEventListener('close', hideClearConfirm);
+helpDialog.addEventListener('close', () => {
+  hideClearConfirm();
+  moveToast();
+});
 
 // Keyboard shortcuts
 document.addEventListener('keydown', event => {
@@ -635,14 +705,14 @@ document.addEventListener('keydown', event => {
 
   if (event.key === '?' && !helpDialog.open && !inForm) {
     event.preventDefault();
-    hideClearConfirm();
-    helpDialog.showModal();
+    el('help').click();
     return;
   }
 
   if (helpDialog.open || inForm) return;
 
   const lower = event.key.toLowerCase();
+  if (event.target === el('toastUndo') && (lower === 'enter' || lower === ' ')) return;
   const inBoard = Boolean(event.target?.closest?.('#board'));
   if (lower === ' ' || (lower === 'enter' && (targetTag !== 'button' || inBoard || winner !== null))) {
     event.preventDefault();
@@ -695,6 +765,7 @@ el('crashRecover').onclick = () => {
   safeStorageRemove(STATE_KEY);
   safeStorageRemove(LANG_KEY);
   state = DEFAULT_STATE();
+  roundId++;
   choice = null;
   winner = null;
   winnerTime = 0;

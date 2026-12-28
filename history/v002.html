@@ -1,0 +1,3396 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="description" content="A clean offline tabletop quiz buzzer for 2, 3, or 4 players on one phone or tablet with millisecond lockout, distinct Web Audio chimes, and simple scoring.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Quiz Buzzer">
+  <meta property="og:description" content="Turn one phone or tablet into a tactile 2–4 player tabletop quiz buzzer with millisecond first-press lockout, synthesized chimes, and score tracking.">
+  <meta property="og:image" content="./icons/app-512.png">
+  <title>Quiz Buzzer</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f1ea;
+  --surface: #faf8f4;
+  --ink: #232925;
+  --soft: #59605b;
+  --accent: #345747;
+  --line: #dbd6cb;
+  --radius: 16px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+
+  /* Four natural low-chroma tactile zone pigments */
+  --z0-bg: #f1e6e1;
+  --z0-border: #cfa495;
+  --z0-ink: #722b16;
+  --z0-lit: #b54d2f;
+
+  --z1-bg: #e2ede8;
+  --z1-border: #96bcb0;
+  --z1-ink: #1a4738;
+  --z1-lit: #2a6a56;
+
+  --z2-bg: #e1e9f0;
+  --z2-border: #97b5cc;
+  --z2-ink: #1b3f5a;
+  --z2-lit: #2a5d82;
+
+  --z3-bg: #ede3ea;
+  --z3-border: #c19eb4;
+  --z3-ink: #512542;
+  --z3-lit: #764063;
+
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(18px, 3.2svh, 38px); }
+}
+@media (max-height: 520px) {
+  :root { --top-gap: 10px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+body {
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-items: stretch;
+}
+
+main {
+  width: min(100%, 66rem);
+  min-width: 0;
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--top-gap) - max(12px, env(safe-area-inset-bottom, 0px)));
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.brand-row strong {
+  font-size: 1.05rem;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  font-size: 0.78rem;
+  color: var(--soft);
+  white-space: nowrap;
+  user-select: text;
+}
+
+.meta-line .byline {
+  opacity: 0.85;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+button, select, #offline {
+  font: inherit;
+  color: inherit;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 6px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 70ms ease, opacity 90ms ease;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+:focus-visible {
+  outline: 3px solid #225e4f;
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: min(44vw, 11.5rem);
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding-inline: 8px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  padding: 0;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+/* Error escape banner */
+.crash-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f5dfdb;
+  border: 1px solid #c97f72;
+  color: #6b2016;
+  font-size: 0.9rem;
+}
+.crash-bar[hidden] { display: none; }
+.crash-bar button {
+  background: #fff;
+  border-color: #c97f72;
+  color: #6b2016;
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
+/* Main buzzer table */
+.board {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.zone-group {
+  display: grid;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.board[data-count="2"] .zone-group-top {
+  grid-template-columns: 1fr;
+}
+.board[data-count="2"] .zone-group-bottom {
+  grid-template-columns: 1fr;
+}
+.board[data-count="2"] #zone1,
+.board[data-count="2"] #zone3 {
+  display: none;
+}
+
+.board[data-count="3"] .zone-group-top {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.board[data-count="3"] .zone-group-bottom {
+  grid-template-columns: 1fr;
+}
+.board[data-count="3"] #zone1 {
+  display: none;
+}
+
+.board[data-count="4"] .zone-group-top,
+.board[data-count="4"] .zone-group-bottom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Individual tactile zone pad */
+.zone {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 112px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 20px;
+  border-width: 2px;
+  border-style: solid;
+  background: var(--z-bg);
+  border-color: var(--z-border);
+  color: var(--z-ink);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.06);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+.zone[data-zone="0"] { --z-bg: var(--z0-bg); --z-border: var(--z0-border); --z-ink: var(--z0-ink); --z-lit: var(--z0-lit); }
+.zone[data-zone="1"] { --z-bg: var(--z1-bg); --z-border: var(--z1-border); --z-ink: var(--z1-ink); --z-lit: var(--z1-lit); }
+.zone[data-zone="2"] { --z-bg: var(--z2-bg); --z-border: var(--z2-border); --z-ink: var(--z2-ink); --z-lit: var(--z2-lit); }
+.zone[data-zone="3"] { --z-bg: var(--z3-bg); --z-border: var(--z3-border); --z-ink: var(--z3-ink); --z-lit: var(--z3-lit); }
+
+.zone-inner {
+  width: 100%;
+  height: 100%;
+  padding: clamp(10px, 2.2vmin, 20px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: 6px;
+}
+
+.board[data-rotate="table"] .zone-group-top .zone-inner {
+  transform: rotate(180deg);
+}
+
+.zone-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.zone-key {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  opacity: 0.62;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  padding: 1px 6px;
+  min-width: 1.6rem;
+  text-align: center;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .zone-key { visibility: hidden; }
+}
+
+.zone-score {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+
+.score-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+}
+
+.zone-score strong {
+  display: inline-block;
+  min-width: 1.8ch;
+  text-align: end;
+  font-size: 1.05rem;
+  font-weight: 720;
+}
+
+.zone-center {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.zone-badge {
+  font-size: clamp(2.8rem, 11vmin, 6.2rem);
+  line-height: 1;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.zone-state {
+  font-size: clamp(0.88rem, 2.4vmin, 1.08rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+.zone-delta {
+  font-size: clamp(0.86rem, 2.3vmin, 1.04rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.45em;
+  padding: 2px 10px;
+  border-radius: 999px;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+/* Press & lockout visual states */
+.zone:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+}
+
+.zone[data-status="winner"] {
+  background: var(--z-lit);
+  border-color: #ffffff;
+  color: #ffffff;
+  box-shadow:
+    inset 0 0 0 3px var(--z-lit),
+    inset 0 0 0 7px rgba(255, 255, 255, 0.9),
+    0 10px 26px rgba(0, 0, 0, 0.14);
+}
+
+.zone[data-status="winner"] .zone-score {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.zone[data-status="winner"] .zone-delta {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.zone[data-status="locked"],
+.zone[data-status="passed"] {
+  opacity: 0.48;
+  filter: saturate(0.32);
+  box-shadow: none;
+}
+
+.zone[data-status="late"] {
+  opacity: 0.72;
+  filter: saturate(0.45);
+  box-shadow: none;
+}
+
+.zone[data-status="late"] .zone-delta {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.zone[data-status="cooldown"] {
+  opacity: 0.78;
+}
+
+/* Central host control strip (fixed height to prevent layout jump) */
+.console {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+  min-height: 58px;
+}
+
+.count-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  border: 0;
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.award-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 78px;
+  min-height: 44px;
+  padding: 6px 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border-color: var(--line);
+  flex-shrink: 0;
+}
+
+.award-btn:not(:disabled) {
+  background: #2c5f4c;
+  border-color: #2c5f4c;
+  color: #ffffff;
+}
+
+.pass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border-color: var(--ink);
+  color: var(--ink);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.reset-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 680;
+  background: var(--bg);
+  border-color: var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reset-btn[data-active="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.sound-btn {
+  flex-shrink: 0;
+  background: var(--bg);
+}
+
+.sound-btn[aria-pressed="false"] {
+  opacity: 0.65;
+}
+
+/* Narrow phone adjustments */
+@media (max-width: 440px) {
+  .topbar { gap: 6px; }
+  .brand-row strong { font-size: 0.96rem; }
+  .console { gap: 6px; padding: 5px; }
+  .award-btn { min-width: 68px; padding: 6px 10px; }
+  .pass-btn { min-width: 56px; padding: 6px 8px; font-size: 0.9rem; }
+  .reset-btn { padding: 6px 10px; font-size: 0.94rem; }
+  .zone-inner { padding: 10px; }
+}
+
+/* Landscape compact phones */
+@media (max-height: 520px) and (orientation: landscape) {
+  main {
+    min-height: 320px;
+    gap: 6px;
+  }
+  .zone { min-height: 82px; border-radius: 14px; }
+  .zone-badge { font-size: clamp(2rem, 10vh, 3.6rem); }
+  .zone-inner { padding: 6px 12px; gap: 2px; }
+  .console { min-height: 50px; padding: 4px 6px; }
+}
+
+/* Floating toast (Top Layer via popover="manual" when supported; never shifts layout) */
+.toast {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  margin: 0;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #232925;
+  color: #faf8f4;
+  font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  z-index: 40;
+  max-width: calc(100vw - 24px);
+}
+.toast:popover-open {
+  display: inline-flex;
+}
+.toast[hidden] { display: none !important; }
+.toast-undo {
+  min-width: auto;
+  min-height: 32px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #faf8f4;
+  color: #232925;
+  border: 0;
+  font-weight: 650;
+  font-size: 0.85rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Help dialog */
+dialog {
+  color: inherit;
+  width: min(94vw, 31rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+}
+dialog::backdrop { background: rgba(28, 34, 30, 0.36); }
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+h2 { margin: 0; font-size: 1.25rem; }
+h3 { margin: 1.1rem 0 0.4rem; font-size: 0.98rem; }
+p { margin: 0.35rem 0; line-height: 1.55; font-size: 0.94rem; }
+
+.share-row {
+  display: flex;
+  margin-bottom: 8px;
+}
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.guide-section {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.prefs-section {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 12px;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding-block: 4px;
+}
+
+.pref-row label,
+.pref-row .pref-label {
+  font-size: 0.94rem;
+  font-weight: 500;
+  flex: 1;
+}
+
+.pref-row select {
+  max-width: 55%;
+  min-height: 40px;
+  font-size: 0.9rem;
+}
+
+.pref-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.pref-note {
+  font-size: 0.84rem;
+  color: var(--soft);
+}
+
+.preview-chimes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.preview-label {
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.chime-buttons {
+  display: flex;
+  gap: 6px;
+}
+.chime-chip {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 4px 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.chime-chip[data-chime="0"] { background: var(--z0-bg); border-color: var(--z0-border); color: var(--z0-ink); }
+.chime-chip[data-chime="1"] { background: var(--z1-bg); border-color: var(--z1-border); color: var(--z1-ink); }
+.chime-chip[data-chime="2"] { background: var(--z2-bg); border-color: var(--z2-border); color: var(--z2-ink); }
+.chime-chip[data-chime="3"] { background: var(--z3-bg); border-color: var(--z3-border); color: var(--z3-ink); }
+
+.score-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.danger-btn, .danger-confirm-btn {
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+}
+.danger-btn {
+  color: #7c2d20;
+  border-color: #d6ada5;
+  background: #f9efed;
+}
+.danger-confirm-btn {
+  color: #ffffff;
+  background: #9f2d1e;
+  border-color: #9f2d1e;
+  font-weight: 650;
+}
+.score-admin [hidden] { display: none; }
+
+#offline {
+  display: block;
+  margin-top: 0.9rem;
+  text-align: center;
+  text-decoration: none;
+  background: var(--bg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--soft); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  font-size: 0.9rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main id="app" data-count="4" data-state="ready">
+    <header class="topbar">
+      <div class="brand-row">
+        <strong id="appTitle" data-text="appTitle">Quiz Buzzer</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small> <small class="byline">by TaiOne</small></span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="crashBar" class="crash-bar" role="alert" hidden>
+      <span data-text="crashNotice">Something unexpected happened.</span>
+      <button id="crashRecover" type="button" data-text="recoverReset">Reset &amp; reload</button>
+    </div>
+
+    <div class="board" id="board" data-count="4" data-rotate="table" aria-live="off">
+      <div class="zone-group zone-group-top" id="groupTop">
+        <button type="button" class="zone" id="zone2" data-zone="2" data-status="ready">
+          <span class="zone-inner">
+            <span class="zone-head">
+              <span class="zone-key" id="keyHint2" dir="ltr" aria-hidden="true">Q</span>
+              <span class="zone-score" dir="ltr"><span class="score-label" data-text="scoreLabel">PTS</span> <strong id="score2">0</strong></span>
+            </span>
+            <span class="zone-center">
+              <span class="zone-badge" id="badge2" aria-hidden="true">3</span>
+              <span class="zone-state" id="state2" data-text="tapToBuzz">Ready</span>
+            </span>
+            <span class="zone-delta" id="delta2" dir="ltr">&nbsp;</span>
+          </span>
+        </button>
+
+        <button type="button" class="zone" id="zone3" data-zone="3" data-status="ready">
+          <span class="zone-inner">
+            <span class="zone-head">
+              <span class="zone-key" id="keyHint3" dir="ltr" aria-hidden="true">P</span>
+              <span class="zone-score" dir="ltr"><span class="score-label" data-text="scoreLabel">PTS</span> <strong id="score3">0</strong></span>
+            </span>
+            <span class="zone-center">
+              <span class="zone-badge" id="badge3" aria-hidden="true">4</span>
+              <span class="zone-state" id="state3" data-text="tapToBuzz">Ready</span>
+            </span>
+            <span class="zone-delta" id="delta3" dir="ltr">&nbsp;</span>
+          </span>
+        </button>
+      </div>
+
+      <section class="console" id="hostConsole" aria-label="Host controls">
+        <button type="button" id="award" class="award-btn" disabled aria-label="Add 1 point to winner">
+          <span id="awardText" dir="ltr">+1</span>
+        </button>
+
+        <button type="button" id="passBtn" class="pass-btn" hidden aria-label="Pass turn to next zone">
+          <span id="passText" dir="ltr">→ 2</span>
+        </button>
+
+        <button type="button" id="reset" class="reset-btn" aria-label="Reset round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span id="resetText" data-text="resetRound">Reset</span>
+        </button>
+
+        <button type="button" id="soundToggle" class="icon-btn sound-btn" aria-label="Sound" aria-pressed="true">
+          <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.9 9.9 0 0 1 0 14"/></svg>
+          <svg id="soundIconOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+        </button>
+      </section>
+
+      <div class="zone-group zone-group-bottom" id="groupBottom">
+        <button type="button" class="zone" id="zone0" data-zone="0" data-status="ready">
+          <span class="zone-inner">
+            <span class="zone-head">
+              <span class="zone-key" id="keyHint0" dir="ltr" aria-hidden="true">A</span>
+              <span class="zone-score" dir="ltr"><span class="score-label" data-text="scoreLabel">PTS</span> <strong id="score0">0</strong></span>
+            </span>
+            <span class="zone-center">
+              <span class="zone-badge" id="badge0" aria-hidden="true">1</span>
+              <span class="zone-state" id="state0" data-text="tapToBuzz">Ready</span>
+            </span>
+            <span class="zone-delta" id="delta0" dir="ltr">&nbsp;</span>
+          </span>
+        </button>
+
+        <button type="button" class="zone" id="zone1" data-zone="1" data-status="ready">
+          <span class="zone-inner">
+            <span class="zone-head">
+              <span class="zone-key" id="keyHint1" dir="ltr" aria-hidden="true">L</span>
+              <span class="zone-score" dir="ltr"><span class="score-label" data-text="scoreLabel">PTS</span> <strong id="score1">0</strong></span>
+            </span>
+            <span class="zone-center">
+              <span class="zone-badge" id="badge1" aria-hidden="true">2</span>
+              <span class="zone-state" id="state1" data-text="tapToBuzz">Ready</span>
+            </span>
+            <span class="zone-delta" id="delta1" dir="ltr">&nbsp;</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div id="srStatus" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden>
+      <span id="toastText"></span>
+      <button type="button" id="toastUndo" class="toast-undo" data-text="undo" hidden>Undo</button>
+    </div>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <div class="share-row">
+      <button type="button" id="shareBtn" class="secondary-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
+        <span data-text="shareApp">Share link</span>
+      </button>
+    </div>
+
+    <section class="guide-section">
+      <h3 data-text="howTitle">How to play</h3>
+      <p data-text="howStep1">Place one phone or tablet flat on the table. Open ? to switch between 2, 3, or 4 zones without accidental taps during play.</p>
+      <p data-text="howStep2">First press locks instantly using high-resolution timing, lights up that zone, and plays its distinct chime. Later presses show how many milliseconds behind they were.</p>
+      <p data-text="howStep3">Tap +1 to award a point and start the next round right away, tap Pass to hand the turn to the runner-up if the first player missed, or tap Reset (Space / Enter). A 120 ms guard prevents hold-over taps.</p>
+      <p data-text="howKeys">Desktop keys: A / L / Q / P (or 1–4) to buzz, Space or Enter to reset, ? for help, Esc to close.</p>
+    </section>
+
+    <section class="prefs-section">
+      <h3 data-text="prefsTitle">Preferences</h3>
+
+      <div class="pref-row">
+        <span class="pref-label" data-text="zoneCountLabel">Number of zones</span>
+        <div class="count-switch" role="group" id="countGroup" aria-label="Number of zones">
+          <button type="button" id="count2" class="seg-btn" data-set-count="2" aria-pressed="false" dir="ltr">2</button>
+          <button type="button" id="count3" class="seg-btn" data-set-count="3" aria-pressed="false" dir="ltr">3</button>
+          <button type="button" id="count4" class="seg-btn" data-set-count="4" aria-pressed="true" dir="ltr">4</button>
+        </div>
+      </div>
+
+      <div class="pref-row">
+        <label for="labelMode" data-text="labelStyle">Zone labels</label>
+        <select id="labelMode">
+          <option value="numbers" data-text="labelsNumbers">1 / 2 / 3 / 4</option>
+          <option value="letters" data-text="labelsLetters">A / B / C / D</option>
+        </select>
+      </div>
+
+      <div class="pref-row">
+        <label for="orientMode" data-text="orientationLabel">Top row facing</label>
+        <select id="orientMode">
+          <option value="table" data-text="orientTable">Facing opposite players</option>
+          <option value="upright" data-text="orientUpright">All upright (projector / laptop)</option>
+        </select>
+      </div>
+
+      <div class="pref-row">
+        <label for="showDelta" data-text="showDeltaLabel">Show millisecond gap</label>
+        <input id="showDelta" type="checkbox" checked>
+      </div>
+
+      <div class="pref-row">
+        <label for="wakeLockToggle" data-text="wakeLockLabel">Keep screen awake</label>
+        <input id="wakeLockToggle" type="checkbox">
+      </div>
+      <p class="pref-note" id="wakeLockNote" data-text="audioNote">Audio may be muted if your device silent switch is on. Keep screen awake depends on browser support.</p>
+
+      <div class="preview-chimes">
+        <span class="preview-label" data-text="testChimes">Test chimes</span>
+        <div class="chime-buttons">
+          <button type="button" id="chime0" class="chime-chip" data-chime="0" dir="ltr">1</button>
+          <button type="button" id="chime1" class="chime-chip" data-chime="1" dir="ltr">2</button>
+          <button type="button" id="chime2" class="chime-chip" data-chime="2" dir="ltr">3</button>
+          <button type="button" id="chime3" class="chime-chip" data-chime="3" dir="ltr">4</button>
+        </div>
+      </div>
+
+      <div class="score-admin">
+        <button type="button" id="clearScores" class="danger-btn" data-text="clearScores">Reset all scores</button>
+        <button type="button" id="confirmClearScores" class="danger-confirm-btn" data-text="confirmClear" hidden>Confirm reset</button>
+      </div>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="privacyNote">Everything runs locally on your device. Scores and preferences stay in your browser and are never uploaded.</p>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=quiz-buzzer&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Quiz Buzzer",
+    "scoreLabel": "PTS",
+    "tapToBuzz": "Ready",
+    "guardWait": "Wait…",
+    "firstPlace": "1st!",
+    "lockedState": "Locked",
+    "resetRound": "Reset",
+    "nextRound": "Next round",
+    "hostControls": "Host controls",
+    "zoneCountLabel": "Number of zones",
+    "soundOn": "Mute chimes",
+    "soundOff": "Enable chimes",
+    "awardAria": "Add 1 point to zone {zone}",
+    "awardAriaDisabled": "Add 1 point after a zone buzzes",
+    "awardedToast": "Zone {zone}: {score} pts",
+    "zoneAria": "Zone {zone}, {status}, {score} points",
+    "announceWinner": "Zone {zone} buzzed first!",
+    "announceReady": "Round reset. Ready to buzz.",
+    "undo": "Undo",
+    "shareApp": "Share link",
+    "shareText": "Tabletop Quiz Buzzer — 2 to 4 players on one phone or tablet.",
+    "copiedToast": "Link copied",
+    "howTitle": "How to play",
+    "howStep1": "Place one phone or tablet flat on the table. Open ? to switch between 2, 3, or 4 zones without accidental taps during play.",
+    "howStep2": "First press locks instantly using high-resolution timing, lights up that zone, and plays its distinct chime. Later presses show how many milliseconds behind they were.",
+    "howStep3": "Tap +1 to award a point and start the next round right away, tap → to pass to the runner-up if the first player missed, or tap Reset (Space / Enter). A 120 ms guard prevents hold-over taps.",
+    "howKeys": "Desktop keys: A / L / Q / P (or 1–4) to buzz, Space or Enter to reset, ? for help, Esc to close.",
+    "prefsTitle": "Preferences",
+    "labelStyle": "Zone labels",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Top row facing",
+    "orientTable": "Facing opposite players",
+    "orientUpright": "All upright (projector / laptop)",
+    "showDeltaLabel": "Show millisecond gap",
+    "wakeLockLabel": "Keep screen awake",
+    "audioNote": "Audio may be muted if your device silent switch is on. Keep screen awake depends on browser support.",
+    "testChimes": "Test chimes",
+    "clearScores": "Reset all scores",
+    "confirmClear": "Confirm reset",
+    "scoresAlreadyZero": "All scores are already 0",
+    "scoresCleared": "All scores reset",
+    "privacyNote": "Everything runs locally on your device. Scores and preferences stay in your browser and are never uploaded.",
+    "crashNotice": "Something unexpected happened.",
+    "recoverReset": "Reset & reload",
+    "otherApps": "Explore more apps by TaiOne ↗",
+    "otherAppsAria": "Explore more apps by TaiOne (opens in a new tab)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "passBtn": "→ {zone}",
+    "passAria": "Pass turn to zone {zone}",
+    "passedToast": "Passed to zone {zone}",
+    "wakeLockUnsupported": "Keep screen awake is not supported in this browser or connection."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "四區實體搶答鈴",
+    "scoreLabel": "分",
+    "tapToBuzz": "準備搶答",
+    "guardWait": "稍候…",
+    "firstPlace": "第 1 名",
+    "lockedState": "已鎖定",
+    "resetRound": "重設",
+    "nextRound": "下一輪",
+    "hostControls": "主持人控制列",
+    "zoneCountLabel": "扇區數量",
+    "soundOn": "靜音鈴聲",
+    "soundOff": "開啟鈴聲",
+    "awardAria": "給 {zone} 區加 1 分",
+    "awardAriaDisabled": "有人搶答後可加 1 分",
+    "awardedToast": "{zone} 區：{score} 分",
+    "zoneAria": "{zone} 區，{status}，{score} 分",
+    "announceWinner": "{zone} 區搶先按下！",
+    "announceReady": "已重設，可以開始搶答。",
+    "undo": "復原",
+    "shareApp": "分享連結",
+    "shareText": "四區實體搶答鈴：一支手機平放桌面，2～4 人毫秒級先按鎖定。",
+    "copiedToast": "已複製連結",
+    "howTitle": "使用方式",
+    "howStep1": "把手機或平板平放桌面；需要切換 2、3 或 4 區時可打開「？」設定，避免激戰中誤觸。",
+    "howStep2": "最先按下的一區會立即毫秒級鎖定、亮燈並播放專屬清脆鈴聲；其他人接著按下會顯示慢了幾毫秒。",
+    "howStep3": "答對點 +1 直接加分並進下一題；若第一名答錯，點「讓給」可改判給第二名補答，或按重設（Space / Enter）。重設後有 120 ms 短暫保護。",
+    "howKeys": "電腦鍵盤：A / L / Q / P（或 1–4）搶答、Space 或 Enter 重設、? 開啟說明、Esc 關閉。",
+    "prefsTitle": "偏好設定",
+    "labelStyle": "扇區標記",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "上方扇區朝向",
+    "orientTable": "朝向對面玩家（平放桌面）",
+    "orientUpright": "全部正向（投影／筆電）",
+    "showDeltaLabel": "顯示落後毫秒差",
+    "wakeLockLabel": "保持螢幕恆亮",
+    "audioNote": "手機開啟靜音撥片時鈴聲可能無聲；螢幕恆亮依裝置瀏覽器支援度而定。",
+    "testChimes": "試聽鈴聲",
+    "clearScores": "歸零所有分數",
+    "confirmClear": "確認歸零",
+    "scoresAlreadyZero": "目前分數皆為 0",
+    "scoresCleared": "已歸零所有分數",
+    "privacyNote": "所有運算皆在裝置本機完成。分數與設定只留存在瀏覽器，絕不上傳。",
+    "crashNotice": "發生未預期的錯誤。",
+    "recoverReset": "重設設定並重載",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "otherAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "passBtn": "讓給 {zone}",
+    "passAria": "將搶答權轉給 {zone} 區",
+    "passedToast": "已改判給 {zone} 區",
+    "wakeLockUnsupported": "目前瀏覽器或連線環境不支援保持螢幕恆亮。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "四区实体抢答铃",
+    "scoreLabel": "分",
+    "tapToBuzz": "准备抢答",
+    "guardWait": "稍候…",
+    "firstPlace": "第 1 名",
+    "lockedState": "已锁定",
+    "resetRound": "重置",
+    "nextRound": "下一轮",
+    "hostControls": "主持人控制栏",
+    "zoneCountLabel": "扇区数量",
+    "soundOn": "静音铃声",
+    "soundOff": "开启铃声",
+    "awardAria": "给 {zone} 区加 1 分",
+    "awardAriaDisabled": "有人抢答后可加 1 分",
+    "awardedToast": "{zone} 区：{score} 分",
+    "zoneAria": "{zone} 区，{status}，{score} 分",
+    "announceWinner": "{zone} 区抢先按下！",
+    "announceReady": "已重置，可以开始抢答。",
+    "undo": "撤销",
+    "shareApp": "分享链接",
+    "shareText": "四区实体抢答铃：一部手机平放桌面，2–4 人毫秒级先按锁定。",
+    "copiedToast": "已复制链接",
+    "howTitle": "使用方式",
+    "howStep1": "把手机或平板平放桌面；需要切换 2、3 或 4 区时可打开“?”设置，避免对战中误触。",
+    "howStep2": "最先按下的一区会毫秒级锁定、亮灯并播放专属清脆铃声；其他人随后按下会显示慢了几毫秒。",
+    "howStep3": "答对点 +1 直接加分并进下一题；若第一名答错，点“让给”可转给第二名补答，或按重置（Space / Enter）。重置后有 120 ms 防误触保护。",
+    "howKeys": "电脑键盘：A / L / Q / P（或 1–4）抢答、Space 或 Enter 重置、? 打开说明、Esc 关闭。",
+    "prefsTitle": "偏好设置",
+    "labelStyle": "扇区标记",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "上方扇区朝向",
+    "orientTable": "朝向对面玩家（平放桌面）",
+    "orientUpright": "全部正向（投影／笔记本）",
+    "showDeltaLabel": "显示落后毫秒差",
+    "wakeLockLabel": "保持屏幕常亮",
+    "audioNote": "手机开启静音开关时铃声可能无声；屏幕常亮取决于设备与浏览器支持。",
+    "testChimes": "试听铃声",
+    "clearScores": "清零所有分数",
+    "confirmClear": "确认清零",
+    "scoresAlreadyZero": "当前分数均为 0",
+    "scoresCleared": "已清零所有分数",
+    "privacyNote": "所有运行均在本地完成。分数与设置只保存在浏览器，绝不上传。",
+    "crashNotice": "发生了意外错误。",
+    "recoverReset": "重置设置并重载",
+    "otherApps": "查看 TaiOne 的其他应用 ↗",
+    "otherAppsAria": "查看 TaiOne 的其他应用（在新标签页打开）",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "passBtn": "让给 {zone}",
+    "passAria": "将抢答权转给 {zone} 区",
+    "passedToast": "已改判给 {zone} 区",
+    "wakeLockUnsupported": "当前浏览器或连接不支持保持屏幕常亮。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "早押しブザー",
+    "scoreLabel": "点",
+    "tapToBuzz": "待機中",
+    "guardWait": "待機…",
+    "firstPlace": "1位！",
+    "lockedState": "ロック",
+    "resetRound": "リセット",
+    "nextRound": "次の問題",
+    "hostControls": "司会コントロール",
+    "zoneCountLabel": "エリア数",
+    "soundOn": "音を消す",
+    "soundOff": "音を出す",
+    "awardAria": "{zone} に 1 点加算",
+    "awardAriaDisabled": "早押し後に加点できます",
+    "awardedToast": "{zone}：{score} 点",
+    "zoneAria": "エリア {zone}、{status}、{score} 点",
+    "announceWinner": "{zone} が一番乗りです！",
+    "announceReady": "リセットしました。準備完了。",
+    "undo": "戻す",
+    "shareApp": "リンクを共有",
+    "shareText": "テーブルに置いて 2〜4 人で遊べる早押しブザー。",
+    "copiedToast": "リンクをコピーしました",
+    "howTitle": "使い方",
+    "howStep1": "スマホやタブレットを机に平らに置きます。誤操作を防ぐため、2〜4 人の人数切替は「?」設定から行います。",
+    "howStep2": "最初に押したエリアがミリ秒単位でロックされ、点灯して専用チャイムが鳴ります。後から押すと遅れたミリ秒が表示されます。",
+    "howStep3": "正解なら +1 で加点と同時に次の問題へ進みます。不正解なら → で2番手に解答権を移すか、リセット（Space / Enter）を押します。",
+    "howKeys": "キーボード：A / L / Q / P（または 1–4）で早押し、Space / Enter でリセット、? でヘルプ、Esc で閉じます。",
+    "prefsTitle": "設定",
+    "labelStyle": "エリア表記",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "上段の向き",
+    "orientTable": "対面プレイヤー向け（180°）",
+    "orientUpright": "すべて正立（投影／PC）",
+    "showDeltaLabel": "ミリ秒の差を表示",
+    "wakeLockLabel": "画面を点灯したままにする",
+    "audioNote": "マナーモード時は音が鳴らないことがあります。画面スリープ防止はブラウザ対応に依存します。",
+    "testChimes": "音を試聴",
+    "clearScores": "全スコアをリセット",
+    "confirmClear": "リセット確定",
+    "scoresAlreadyZero": "スコアはすべて 0 です",
+    "scoresCleared": "スコアをリセットしました",
+    "privacyNote": "処理はすべて端末内で行われ、スコアや設定は外部へ送信されません。",
+    "crashNotice": "予期しないエラーが発生しました。",
+    "recoverReset": "初期化して再読み込み",
+    "otherApps": "TaiOne のほかのアプリを見る ↗",
+    "otherAppsAria": "TaiOne のほかのアプリを見る（新しいタブ）",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "passBtn": "→ {zone}",
+    "passAria": "解答権をゾーン {zone} に移す",
+    "passedToast": "ゾーン {zone} に解答権を移しました",
+    "wakeLockUnsupported": "このブラウザまたは接続では画面スリープ防止に対応していません。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "퀴즈 부저",
+    "scoreLabel": "점",
+    "tapToBuzz": "준비",
+    "guardWait": "대기…",
+    "firstPlace": "1등!",
+    "lockedState": "잠김",
+    "resetRound": "리셋",
+    "nextRound": "다음 라운드",
+    "hostControls": "진행자 제어",
+    "zoneCountLabel": "구역 수",
+    "soundOn": "소리 끄기",
+    "soundOff": "소리 켜기",
+    "awardAria": "{zone} 구역에 1점 추가",
+    "awardAriaDisabled": "부저가 울린 뒤 점수를 줄 수 있습니다",
+    "awardedToast": "{zone}: {score}점",
+    "zoneAria": "구역 {zone}, {status}, {score}점",
+    "announceWinner": "{zone} 구역이 먼저 눌렀습니다!",
+    "announceReady": "초기화되었습니다. 준비 완료.",
+    "undo": "되돌리기",
+    "shareApp": "링크 공유",
+    "shareText": "책상에 올려두고 2~4명이 함께 쓰는 오프라인 퀴즈 부저.",
+    "copiedToast": "링크가 복사되었습니다",
+    "howTitle": "사용 방법",
+    "howStep1": "휴대폰이나 태블릿을 책상에 평평하게 두세요. 경기 중 오작동을 막기 위해 2·3·4인 전환은 ? 설정에서 바꿀 수 있습니다.",
+    "howStep2": "가장 먼저 누른 구역이 밀리초 단위로 잠기고 불이 들어오며 고유한 벨소리가 울립니다. 뒤에 누른 구역에는 시간 차가 표시됩니다.",
+    "howStep3": "정답이면 +1을 눌러 점수를 주고 바로 다음 라운드로 넘어가세요. 오답이면 → 버튼으로 2등에게 넘기거나 초기화(Space / Enter)를 누르세요.",
+    "howKeys": "키보드: A / L / Q / P(또는 1–4) 부저, Space / Enter 리셋, ? 도움말, Esc 닫기.",
+    "prefsTitle": "설정",
+    "labelStyle": "구역 표시",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "위쪽 구역 방향",
+    "orientTable": "맞은편 참가자 방향",
+    "orientUpright": "모두 정방향(프로젝터/PC)",
+    "showDeltaLabel": "밀리초 차이 표시",
+    "wakeLockLabel": "화면 켜짐 유지",
+    "audioNote": "기기 무음 모드에서는 소리가 나지 않을 수 있습니다. 화면 켜짐 유지는 브라우저 지원 여부에 따라 달라집니다.",
+    "testChimes": "벨소리 미리듣기",
+    "clearScores": "모든 점수 초기화",
+    "confirmClear": "초기화 확인",
+    "scoresAlreadyZero": "모든 점수가 이미 0입니다",
+    "scoresCleared": "모든 점수를 초기화했습니다",
+    "privacyNote": "모든 처리는 기기 내에서만 이루어지며 점수나 설정은 전송되지 않습니다.",
+    "crashNotice": "예기치 않은 오류가 발생했습니다.",
+    "recoverReset": "초기화 후 다시 열기",
+    "otherApps": "TaiOne의 다른 앱 보기 ↗",
+    "otherAppsAria": "TaiOne의 다른 앱 보기 (새 탭)",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "passBtn": "→ {zone}",
+    "passAria": "답변권을 {zone} 구역으로 넘기기",
+    "passedToast": "{zone} 구역으로 답변권 이동",
+    "wakeLockUnsupported": "이 브라우저 또는 연결에서는 화면 켜짐 유지를 지원하지 않습니다."
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Pulsador de concurso",
+    "scoreLabel": "PTS",
+    "tapToBuzz": "Listo",
+    "guardWait": "Espera…",
+    "firstPlace": "1.º",
+    "lockedState": "Bloqueado",
+    "resetRound": "Reiniciar",
+    "nextRound": "Siguiente",
+    "hostControls": "Controles del presentador",
+    "zoneCountLabel": "Número de zonas",
+    "soundOn": "Silenciar sonidos",
+    "soundOff": "Activar sonidos",
+    "awardAria": "Sumar 1 punto a la zona {zone}",
+    "awardAriaDisabled": "Suma 1 punto cuando una zona pulse",
+    "awardedToast": "Zona {zone}: {score} pts",
+    "zoneAria": "Zona {zone}, {status}, {score} puntos",
+    "announceWinner": "¡La zona {zone} pulsó primero!",
+    "announceReady": "Ronda reiniciada. Listo.",
+    "undo": "Deshacer",
+    "shareApp": "Compartir enlace",
+    "shareText": "Pulsador de mesa sin conexión para 2 a 4 jugadores en un solo dispositivo.",
+    "copiedToast": "Enlace copiado",
+    "howTitle": "Cómo jugar",
+    "howStep1": "Coloca el teléfono o tableta sobre la mesa. Abre ? para cambiar entre 2, 3 o 4 zonas sin toques accidentales.",
+    "howStep2": "La primera pulsación se bloquea al instante en milisegundos, se ilumina y suena su campana propia. Las demás muestran cuánto tardaron.",
+    "howStep3": "Pulsa +1 para sumar un punto y pasar a la siguiente ronda, → para ceder el turno al segundo si falló el primero, o Reiniciar (Espacio / Enter).",
+    "howKeys": "Teclado: A / L / Q / P (o 1–4) para pulsar, Espacio o Enter para reiniciar, ? ayuda, Esc cerrar.",
+    "prefsTitle": "Preferencias",
+    "labelStyle": "Etiquetas de zona",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Orientación superior",
+    "orientTable": "Mirando al jugador opuesto",
+    "orientUpright": "Todo derecho (proyector / PC)",
+    "showDeltaLabel": "Mostrar diferencia en ms",
+    "wakeLockLabel": "Mantener pantalla encendida",
+    "audioNote": "El sonido puede silenciarse si el dispositivo está en modo silencio. La pantalla encendida depende del navegador.",
+    "testChimes": "Probar sonidos",
+    "clearScores": "Reiniciar puntos",
+    "confirmClear": "Confirmar",
+    "scoresAlreadyZero": "Los puntos ya están en 0",
+    "scoresCleared": "Puntos reiniciados",
+    "privacyNote": "Todo funciona localmente. Puntos y ajustes nunca se suben.",
+    "crashNotice": "Ocurrió un error inesperado.",
+    "recoverReset": "Restablecer y recargar",
+    "otherApps": "Ver más apps de TaiOne ↗",
+    "otherAppsAria": "Ver más apps de TaiOne (abre una nueva pestaña)",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "passBtn": "→ {zone}",
+    "passAria": "Pasar el turno a la zona {zone}",
+    "passedToast": "Turno pasado a la zona {zone}",
+    "wakeLockUnsupported": "Mantener la pantalla encendida no es compatible con este navegador o conexión."
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Botão de quiz",
+    "scoreLabel": "PTS",
+    "tapToBuzz": "Pronto",
+    "guardWait": "Aguarde…",
+    "firstPlace": "1.º!",
+    "lockedState": "Bloqueado",
+    "resetRound": "Zerar",
+    "nextRound": "Próxima",
+    "hostControls": "Controles do apresentador",
+    "zoneCountLabel": "Número de zonas",
+    "soundOn": "Silenciar sons",
+    "soundOff": "Ativar sons",
+    "awardAria": "Somar 1 ponto para a zona {zone}",
+    "awardAriaDisabled": "Some 1 ponto após um toque",
+    "awardedToast": "Zona {zone}: {score} pts",
+    "zoneAria": "Zona {zone}, {status}, {score} pontos",
+    "announceWinner": "A zona {zone} tocou primeiro!",
+    "announceReady": "Rodada reiniciada.",
+    "undo": "Desfazer",
+    "shareApp": "Compartilhar link",
+    "shareText": "Botão de quiz de mesa offline para 2 a 4 jogadores em um só aparelho.",
+    "copiedToast": "Link copiado",
+    "howTitle": "Como jogar",
+    "howStep1": "Coloque o celular ou tablet sobre a mesa. Abra ? para alternar entre 2, 3 ou 4 zonas sem toques acidentais.",
+    "howStep2": "O primeiro toque trava em milissegundos, acende a zona e toca um sino próprio. Os demais mostram o atraso em ms.",
+    "howStep3": "Toque em +1 para pontuar e iniciar a próxima rodada, em → para passar ao segundo colocado ou em Reiniciar (Espaço / Enter).",
+    "howKeys": "Teclado: A / L / Q / P (ou 1–4) para tocar, Espaço ou Enter para zerar, ? ajuda, Esc fechar.",
+    "prefsTitle": "Preferências",
+    "labelStyle": "Rótulos das zonas",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Direção da fileira superior",
+    "orientTable": "Virado para quem está à frente",
+    "orientUpright": "Tudo em pé (projetor / PC)",
+    "showDeltaLabel": "Mostrar diferença em ms",
+    "wakeLockLabel": "Manter tela ligada",
+    "audioNote": "O som pode ficar mudo se o aparelho estiver no silencioso. Manter a tela ligada depende do navegador.",
+    "testChimes": "Testar sons",
+    "clearScores": "Zerar placar",
+    "confirmClear": "Confirmar",
+    "scoresAlreadyZero": "O placar já está zerado",
+    "scoresCleared": "Placar zerado",
+    "privacyNote": "Tudo roda localmente. Placar e ajustes nunca são enviados.",
+    "crashNotice": "Ocorreu um erro inesperado.",
+    "recoverReset": "Redefinir e recarregar",
+    "otherApps": "Ver mais apps de TaiOne ↗",
+    "otherAppsAria": "Ver mais apps de TaiOne (abre nova aba)",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "passBtn": "→ {zone}",
+    "passAria": "Passar a vez para a zona {zone}",
+    "passedToast": "Vez passada para a zona {zone}",
+    "wakeLockUnsupported": "Manter a tela ligada não é suportado neste navegador ou conexão."
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Buzzer de quiz",
+    "scoreLabel": "PTS",
+    "tapToBuzz": "Prêt",
+    "guardWait": "Patientez…",
+    "firstPlace": "1er !",
+    "lockedState": "Verrouillé",
+    "resetRound": "Réinitialiser",
+    "nextRound": "Suivant",
+    "hostControls": "Commandes de l’animateur",
+    "zoneCountLabel": "Nombre de zones",
+    "soundOn": "Couper le son",
+    "soundOff": "Activer le son",
+    "awardAria": "Ajouter 1 point à la zone {zone}",
+    "awardAriaDisabled": "Ajoutez 1 point après un appui",
+    "awardedToast": "Zone {zone} : {score} pts",
+    "zoneAria": "Zone {zone}, {status}, {score} points",
+    "announceWinner": "La zone {zone} a appuyé en premier !",
+    "announceReady": "Manche réinitialisée.",
+    "undo": "Annuler",
+    "shareApp": "Partager le lien",
+    "shareText": "Buzzer de quiz de table hors ligne pour 2 à 4 joueurs.",
+    "copiedToast": "Lien copié",
+    "howTitle": "Mode d’emploi",
+    "howStep1": "Posez le téléphone ou la tablette à plat. Ouvrez ? pour choisir 2, 3 ou 4 zones sans risque d’appui accidentel.",
+    "howStep2": "Le premier appui verrouille immédiatement la zone à la milliseconde, l’allume et joue sa cloche dédiée. Les appuis suivants affichent leur retard.",
+    "howStep3": "Touchez +1 pour attribuer un point et passer à la manche suivante, → pour céder la main au deuxième, ou Réinitialiser (Espace / Entrée).",
+    "howKeys": "Clavier : A / L / Q / P (ou 1–4) pour buzzer, Espace / Entrée pour réinitialiser, ? aide, Échap fermer.",
+    "prefsTitle": "Préférences",
+    "labelStyle": "Libellés des zones",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Sens de la rangée supérieure",
+    "orientTable": "Face aux joueurs opposés",
+    "orientUpright": "Tout droit (projecteur / PC)",
+    "showDeltaLabel": "Afficher l’écart en ms",
+    "wakeLockLabel": "Garder l’écran allumé",
+    "audioNote": "Le son peut être coupé en mode silencieux. Le maintien de l’écran allumé dépend du navigateur.",
+    "testChimes": "Tester les sons",
+    "clearScores": "Remettre les scores à zéro",
+    "confirmClear": "Confirmer",
+    "scoresAlreadyZero": "Tous les scores sont déjà à 0",
+    "scoresCleared": "Scores remis à zéro",
+    "privacyNote": "Tout fonctionne en local. Les scores et réglages ne sont jamais envoyés.",
+    "crashNotice": "Une erreur inattendue s’est produite.",
+    "recoverReset": "Réinitialiser et recharger",
+    "otherApps": "Découvrir d’autres apps de TaiOne ↗",
+    "otherAppsAria": "Découvrir d’autres apps de TaiOne (nouvel onglet)",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "passBtn": "→ {zone}",
+    "passAria": "Passer la main à la zone {zone}",
+    "passedToast": "Main passée à la zone {zone}",
+    "wakeLockUnsupported": "Le maintien de l’écran allumé n’est pas pris en charge par ce navigateur ou cette connexion."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Quizbuzzer",
+    "scoreLabel": "PKT",
+    "tapToBuzz": "Bereit",
+    "guardWait": "Warten…",
+    "firstPlace": "1.!",
+    "lockedState": "Gesperrt",
+    "resetRound": "Neustart",
+    "nextRound": "Nächste",
+    "hostControls": "Steuerung",
+    "zoneCountLabel": "Anzahl der Felder",
+    "soundOn": "Ton aus",
+    "soundOff": "Ton an",
+    "awardAria": "Feld {zone} einen Punkt geben",
+    "awardAriaDisabled": "Punkt nach einem Buzzer vergeben",
+    "awardedToast": "Feld {zone}: {score} Pkt.",
+    "zoneAria": "Feld {zone}, {status}, {score} Punkte",
+    "announceWinner": "Feld {zone} war zuerst!",
+    "announceReady": "Runde zurückgesetzt.",
+    "undo": "Rückgängig",
+    "shareApp": "Link teilen",
+    "shareText": "Offline-Tischbuzzer für 2 bis 4 Spielende auf einem Gerät.",
+    "copiedToast": "Link kopiert",
+    "howTitle": "So wird gespielt",
+    "howStep1": "Lege das Gerät flach auf den Tisch. Öffne ?, um ohne Fehlklicks zwischen 2, 3 oder 4 Zonen zu wechseln.",
+    "howStep2": "Der erste Tipp sperrt blitzschnell in Millisekunden, leuchtet auf und spielt den eigenen Glockenton. Spätere Tipps zeigen den Rückstand.",
+    "howStep3": "Tippe auf +1 für einen Punkt und direkt die nächste Runde, auf → um an den Zweiten weiterzugeben, oder auf Zurücksetzen (Leertaste / Enter).",
+    "howKeys": "Tastatur: A / L / Q / P (oder 1–4) buzzern, Leertaste / Enter zurücksetzen, ? Hilfe, Esc schließen.",
+    "prefsTitle": "Einstellungen",
+    "labelStyle": "Feld-Beschriftung",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Obere Reihe ausgerichtet",
+    "orientTable": "Zu gegenüberliegenden Spielenden",
+    "orientUpright": "Alle aufrecht (Beamer / PC)",
+    "showDeltaLabel": "Millisekunden-Abstand zeigen",
+    "wakeLockLabel": "Bildschirm wach halten",
+    "audioNote": "Im Lautlosmodus bleiben Signaltöne evtl. stumm. Bildschirm aktiv halten hängt vom Browser ab.",
+    "testChimes": "Töne testen",
+    "clearScores": "Alle Punkte zurücksetzen",
+    "confirmClear": "Bestätigen",
+    "scoresAlreadyZero": "Alle Punkte stehen bereits auf 0",
+    "scoresCleared": "Punkte zurückgesetzt",
+    "privacyNote": "Alles läuft lokal im Browser. Punkte und Einstellungen werden nie hochgeladen.",
+    "crashNotice": "Ein unerwarteter Fehler ist aufgetreten.",
+    "recoverReset": "Zurücksetzen & neu laden",
+    "otherApps": "Weitere Apps von TaiOne ansehen ↗",
+    "otherAppsAria": "Weitere Apps von TaiOne ansehen (neuer Tab)",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "passBtn": "→ {zone}",
+    "passAria": "An Zone {zone} weitergeben",
+    "passedToast": "An Zone {zone} weitergegeben",
+    "wakeLockUnsupported": "Bildschirm aktiv halten wird in diesem Browser oder dieser Verbindung nicht unterstützt."
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Pulsante quiz",
+    "scoreLabel": "PT",
+    "tapToBuzz": "Pronto",
+    "guardWait": "Attendi…",
+    "firstPlace": "1°!",
+    "lockedState": "Bloccato",
+    "resetRound": "Reset",
+    "nextRound": "Prossimo",
+    "hostControls": "Comandi conduttore",
+    "zoneCountLabel": "Numero di zone",
+    "soundOn": "Disattiva audio",
+    "soundOff": "Attiva audio",
+    "awardAria": "Assegna 1 punto alla zona {zone}",
+    "awardAriaDisabled": "Assegna 1 punto dopo una prenotazione",
+    "awardedToast": "Zona {zone}: {score} pt",
+    "zoneAria": "Zona {zone}, {status}, {score} punti",
+    "announceWinner": "La zona {zone} ha premuto per prima!",
+    "announceReady": "Round azzerato.",
+    "undo": "Annulla",
+    "shareApp": "Condividi link",
+    "shareText": "Pulsantiera da tavolo offline per 2–4 giocatori su un solo schermo.",
+    "copiedToast": "Link copiato",
+    "howTitle": "Come si gioca",
+    "howStep1": "Appoggia telefono o tablet sul tavolo. Apri ? per scegliere 2, 3 o 4 zone evitando tocchi accidentali.",
+    "howStep2": "Il primo tocco blocca al millisecondo, illumina la zona e riproduce il suo suono unico. Gli altri mostrano il ritardo.",
+    "howStep3": "Tocca +1 per assegnare un punto e iniziare subito il turno successivo, → per passare al secondo classificato, o Azzera (Spazio / Invio).",
+    "howKeys": "Tastiera: A / L / Q / P (o 1–4) per premere, Spazio / Invio per azzerare, ? guida, Esc chiudi.",
+    "prefsTitle": "Preferenze",
+    "labelStyle": "Etichette zone",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Orientamento fila superiore",
+    "orientTable": "Verso i giocatori opposti",
+    "orientUpright": "Tutte dritte (proiettore / PC)",
+    "showDeltaLabel": "Mostra scarto in ms",
+    "wakeLockLabel": "Mantieni schermo acceso",
+    "audioNote": "Se il dispositivo è silenzioso i suoni potrebbero non sentirsi. Lo schermo attivo dipende dal browser.",
+    "testChimes": "Prova suoni",
+    "clearScores": "Azzera punteggi",
+    "confirmClear": "Conferma",
+    "scoresAlreadyZero": "I punteggi sono già a 0",
+    "scoresCleared": "Punteggi azzerati",
+    "privacyNote": "Tutto resta sul dispositivo. Punteggi e impostazioni non vengono mai caricati.",
+    "crashNotice": "Si è verificato un errore imprevisto.",
+    "recoverReset": "Ripristina e ricarica",
+    "otherApps": "Scopri altre app di TaiOne ↗",
+    "otherAppsAria": "Scopri altre app di TaiOne (nuova scheda)",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "passBtn": "→ {zone}",
+    "passAria": "Passa il turno alla zona {zone}",
+    "passedToast": "Turno passato alla zona {zone}",
+    "wakeLockUnsupported": "Mantieni schermo attivo non è supportato da questo browser o connessione."
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Кнопка для викторины",
+    "scoreLabel": "ОЧК",
+    "tapToBuzz": "Готово",
+    "guardWait": "Пауза…",
+    "firstPlace": "1-й!",
+    "lockedState": "Блок",
+    "resetRound": "Сброс",
+    "nextRound": "Дальше",
+    "hostControls": "Управление ведущего",
+    "zoneCountLabel": "Число зон",
+    "soundOn": "Выключить звук",
+    "soundOff": "Включить звук",
+    "awardAria": "Добавить 1 очко зоне {zone}",
+    "awardAriaDisabled": "Добавьте очко после нажатия",
+    "awardedToast": "Зона {zone}: {score}",
+    "zoneAria": "Зона {zone}, {status}, {score} очк.",
+    "announceWinner": "Зона {zone} нажала первой!",
+    "announceReady": "Раунд сброшен.",
+    "undo": "Отменить",
+    "shareApp": "Поделиться ссылкой",
+    "shareText": "Настольная кнопка для викторины на 2–4 игроков без интернета.",
+    "copiedToast": "Ссылка скопирована",
+    "howTitle": "Как играть",
+    "howStep1": "Положите телефон или планшет на стол. Откройте ?, чтобы выбрать 2, 3 или 4 зоны без случайных нажатий.",
+    "howStep2": "Первое нажатие мгновенно фиксируется с точностью до миллисекунды и играет свой сигнал. Остальные видят отставание.",
+    "howStep3": "Нажмите +1, чтобы начислить очко и сразу начать следующий раунд, → чтобы передать ход второму игроку, или Сброс (Пробел / Enter).",
+    "howKeys": "Клавиши: A / L / Q / P (или 1–4) сигнал, Space / Enter сброс, ? справка, Esc закрыть.",
+    "prefsTitle": "Настройки",
+    "labelStyle": "Обозначения зон",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Верхний ряд",
+    "orientTable": "К игрокам напротив",
+    "orientUpright": "Все прямо (проектор / ПК)",
+    "showDeltaLabel": "Показывать разницу в мс",
+    "wakeLockLabel": "Не выключать экран",
+    "audioNote": "В беззвучном режиме звук может быть отключён. Запрет сна экрана зависит от браузера.",
+    "testChimes": "Проверить звуки",
+    "clearScores": "Сбросить все очки",
+    "confirmClear": "Подтвердить",
+    "scoresAlreadyZero": "Все очки уже равны 0",
+    "scoresCleared": "Очки сброшены",
+    "privacyNote": "Всё работает локально. Очки и настройки никуда не отправляются.",
+    "crashNotice": "Произошла непредвиденная ошибка.",
+    "recoverReset": "Сбросить и перезагрузить",
+    "otherApps": "Другие приложения TaiOne ↗",
+    "otherAppsAria": "Другие приложения TaiOne (новая вкладка)",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "passBtn": "→ {zone}",
+    "passAria": "Передать ход зоне {zone}",
+    "passedToast": "Ход передан зоне {zone}",
+    "wakeLockUnsupported": "Запрет сна экрана не поддерживается в этом браузере или соединении."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Yarışma zili",
+    "scoreLabel": "PUAN",
+    "tapToBuzz": "Hazır",
+    "guardWait": "Bekle…",
+    "firstPlace": "1.!",
+    "lockedState": "Kilitli",
+    "resetRound": "Sıfırla",
+    "nextRound": "Sonraki",
+    "hostControls": "Sunucu kontrolleri",
+    "zoneCountLabel": "Bölge sayısı",
+    "soundOn": "Sesi kapat",
+    "soundOff": "Sesi aç",
+    "awardAria": "{zone} bölgesine 1 puan ekle",
+    "awardAriaDisabled": "Zile basıldıktan sonra puan ekle",
+    "awardedToast": "Bölge {zone}: {score} puan",
+    "zoneAria": "Bölge {zone}, {status}, {score} puan",
+    "announceWinner": "{zone} bölgesi önce bastı!",
+    "announceReady": "Tur sıfırlandı.",
+    "undo": "Geri al",
+    "shareApp": "Bağlantıyı paylaş",
+    "shareText": "Tek cihazda 2–4 oyuncu için çevrimdışı masa yarışma zili.",
+    "copiedToast": "Bağlantı kopyalandı",
+    "howTitle": "Nasıl oynanır",
+    "howStep1": "Telefonu veya tableti masaya düz koyun. Yanlış dokunuşları önlemek için 2, 3 veya 4 bölgeyi ? menüsünden seçin.",
+    "howStep2": "İlk basan bölge milisaniye hassasiyetinde kilitlenir, yanar ve kendi zil sesini çalar. Sonraki basışlar farkı gösterir.",
+    "howStep3": "Puan verip yeni tura geçmek için +1, sırayı ikinciye devretmek için → veya sıfırlamak için Sıfırla (Boşluk / Enter) tuşuna basın.",
+    "howKeys": "Klavye: A / L / Q / P (veya 1–4) zil, Space / Enter sıfırla, ? yardım, Esc kapat.",
+    "prefsTitle": "Tercihler",
+    "labelStyle": "Bölge etiketleri",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Üst sıra yönü",
+    "orientTable": "Karşıdaki oyunculara dönük",
+    "orientUpright": "Hepsi düz (projektör / PC)",
+    "showDeltaLabel": "Milisaniye farkını göster",
+    "wakeLockLabel": "Ekranı açık tut",
+    "audioNote": "Cihaz sessiz moddaysa ses çalmayabilir. Ekranı açık tutma tarayıcı desteğine bağlıdır.",
+    "testChimes": "Sesleri dene",
+    "clearScores": "Tüm puanları sıfırla",
+    "confirmClear": "Onayla",
+    "scoresAlreadyZero": "Tüm puanlar zaten 0",
+    "scoresCleared": "Puanlar sıfırlandı",
+    "privacyNote": "Her şey cihazınızda çalışır. Puanlar ve ayarlar asla yüklenmez.",
+    "crashNotice": "Beklenmeyen bir hata oluştu.",
+    "recoverReset": "Sıfırla ve yenile",
+    "otherApps": "TaiOne’ın diğer uygulamaları ↗",
+    "otherAppsAria": "TaiOne’ın diğer uygulamaları (yeni sekme)",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "passBtn": "→ {zone}",
+    "passAria": "Sırayı {zone} bölgesine devret",
+    "passedToast": "Sıra {zone} bölgesine geçti",
+    "wakeLockUnsupported": "Ekranı açık tutma bu tarayıcıda veya bağlantıda desteklenmiyor."
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "جرس المسابقات",
+    "scoreLabel": "نقطة",
+    "tapToBuzz": "جاهز",
+    "guardWait": "انتظر…",
+    "firstPlace": "الأول!",
+    "lockedState": "مقفول",
+    "resetRound": "إعادة",
+    "nextRound": "التالي",
+    "hostControls": "أدوات المقدّم",
+    "zoneCountLabel": "عدد المناطق",
+    "soundOn": "كتم الصوت",
+    "soundOff": "تشغيل الصوت",
+    "awardAria": "إضافة نقطة للمنطقة {zone}",
+    "awardAriaDisabled": "أضف نقطة بعد الضغط",
+    "awardedToast": "المنطقة {zone}: {score}",
+    "zoneAria": "المنطقة {zone}، {status}، {score} نقاط",
+    "announceWinner": "المنطقة {zone} ضغطت أولاً!",
+    "announceReady": "تمت إعادة الجولة.",
+    "undo": "تراجع",
+    "shareApp": "مشاركة الرابط",
+    "shareText": "جرس مسابقات طاولة يعمل دون اتصال لـ 2 إلى 4 لاعبين.",
+    "copiedToast": "تم نسخ الرابط",
+    "howTitle": "طريقة اللعب",
+    "howStep1": "ضع الهاتف أو الجهاز اللوحي على الطاولة. افتح ? للتبديل بين 2 أو 3 أو 4 مناطق دون لمس عرضي أثناء اللعب.",
+    "howStep2": "أول ضغطة تُقفل بدقة الملّي ثانية وتضيء المنطقة وتصدر جرسًا مميزًا. الضغطات التالية تعرض الفارق الزمني.",
+    "howStep3": "اضغط +1 لإضافة نقطة والانتقال فوراً للجولة التالية، أو زر التمرير لنقل الدور لصاحب المركز الثاني، أو إعادة الضبط (مسافة / Enter).",
+    "howKeys": "المفاتيح: A / L / Q / P (أو 1–4) للجرس، Space / Enter للإعادة، ? للمساعدة، Esc للإغلاق.",
+    "prefsTitle": "التفضيلات",
+    "labelStyle": "تسمية المناطق",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "اتجاه الصف العلوي",
+    "orientTable": "نحو اللاعبين المقابلين",
+    "orientUpright": "الكل معتدل (عرض/حاسوب)",
+    "showDeltaLabel": "إظهار الفارق بالملّي ثانية",
+    "wakeLockLabel": "إبقاء الشاشة مضاءة",
+    "audioNote": "قد يُكتم الصوت إذا كان الجهاز في الوضع الصامت. يعتمد إبقاء الشاشة مضاءة على دعم المتصفح.",
+    "testChimes": "تجربة الأجراس",
+    "clearScores": "تصفير جميع النقاط",
+    "confirmClear": "تأكيد التصفير",
+    "scoresAlreadyZero": "جميع النقاط صفر بالفعل",
+    "scoresCleared": "تم تصفير النقاط",
+    "privacyNote": "يعمل كل شيء محليًا على جهازك دون رفع أي بيانات.",
+    "crashNotice": "حدث خطأ غير متوقع.",
+    "recoverReset": "إعادة الضبط والتحميل",
+    "otherApps": "استكشف تطبيقات TaiOne الأخرى ↗",
+    "otherAppsAria": "استكشف تطبيقات TaiOne الأخرى (علامة تبويب جديدة)",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "passBtn": "← {zone}",
+    "passAria": "تمرير الدور إلى المنطقة {zone}",
+    "passedToast": "تم تمرير الدور إلى المنطقة {zone}",
+    "wakeLockUnsupported": "إبقاء الشاشة مضاءة غير مدعوم في هذا المتصفح أو الاتصال."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "क्विज़ बज़र",
+    "scoreLabel": "अंक",
+    "tapToBuzz": "तैयार",
+    "guardWait": "रुकें…",
+    "firstPlace": "पहला!",
+    "lockedState": "लॉक",
+    "resetRound": "रीसेट",
+    "nextRound": "अगला",
+    "hostControls": "होस्ट नियंत्रण",
+    "zoneCountLabel": "ज़ोन संख्या",
+    "soundOn": "ध्वनि बंद करें",
+    "soundOff": "ध्वनि चालू करें",
+    "awardAria": "ज़ोन {zone} को 1 अंक दें",
+    "awardAriaDisabled": "बज़र के बाद अंक दें",
+    "awardedToast": "ज़ोन {zone}: {score} अंक",
+    "zoneAria": "ज़ोन {zone}, {status}, {score} अंक",
+    "announceWinner": "ज़ोन {zone} ने पहले दबाया!",
+    "announceReady": "राउंड रीसेट हो गया।",
+    "undo": "पूर्ववत करें",
+    "shareApp": "लिंक साझा करें",
+    "shareText": "एक फ़ोन पर 2 से 4 खिलाड़ियों के लिए ऑफ़लाइन क्विज़ बज़र।",
+    "copiedToast": "लिंक कॉपी हुआ",
+    "howTitle": "कैसे खेलें",
+    "howStep1": "फ़ोन या टैबलेट को मेज़ पर सीधा रखें। खेल के दौरान गलती से टैप से बचने के लिए ? खोलकर 2, 3 या 4 ज़ोन चुनें।",
+    "howStep2": "सबसे पहले दबाने वाला ज़ोन मिलीसेकंड में लॉक होकर चमकता है और अपनी घंटी बजाता है। बाद में दबाने वालों को अंतर दिखता है।",
+    "howStep3": "अंक देकर तुरंत अगला राउंड शुरू करने के लिए +1 दबाएँ, दूसरे खिलाड़ी को मौका देने के लिए → दबाएँ, या रीसेट (Space / Enter) दबाएँ।",
+    "howKeys": "कीबोर्ड: A / L / Q / P (या 1–4) बज़र, Space / Enter रीसेट, ? सहायता, Esc बंद।",
+    "prefsTitle": "प्राथमिकताएँ",
+    "labelStyle": "ज़ोन लेबल",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "ऊपरी पंक्ति की दिशा",
+    "orientTable": "सामने के खिलाड़ियों की ओर",
+    "orientUpright": "सभी सीधे (प्रोजेक्टर / पीसी)",
+    "showDeltaLabel": "मिलीसेकंड अंतर दिखाएँ",
+    "wakeLockLabel": "स्क्रीन चालू रखें",
+    "audioNote": "यदि डिवाइस साइलेंट मोड पर है तो आवाज़ बंद हो सकती है। स्क्रीन जगाए रखना ब्राउज़र सपोर्ट पर निर्भर करता है।",
+    "testChimes": "घंटी जाँचें",
+    "clearScores": "सभी स्कोर रीसेट करें",
+    "confirmClear": "पुष्टि करें",
+    "scoresAlreadyZero": "सभी स्कोर पहले ही 0 हैं",
+    "scoresCleared": "स्कोर रीसेट किए गए",
+    "privacyNote": "सब कुछ लोकल चलता है। स्कोर और सेटिंग्स अपलोड नहीं होतीं।",
+    "crashNotice": "एक अप्रत्याशित त्रुटि हुई।",
+    "recoverReset": "रीसेट कर पुनः लोड करें",
+    "otherApps": "TaiOne के अन्य ऐप देखें ↗",
+    "otherAppsAria": "TaiOne के अन्य ऐप देखें (नया टैब)",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "passBtn": "→ {zone}",
+    "passAria": "बारी ज़ोन {zone} को दें",
+    "passedToast": "बारी ज़ोन {zone} को दी गई",
+    "wakeLockUnsupported": "इस ब्राउज़र या कनेक्शन में स्क्रीन जगाए रखना समर्थित नहीं है।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "কুইজ বাজার",
+    "scoreLabel": "পয়েন্ট",
+    "tapToBuzz": "প্রস্তুত",
+    "guardWait": "অপেক্ষা…",
+    "firstPlace": "প্রথম!",
+    "lockedState": "লক",
+    "resetRound": "রিসেট",
+    "nextRound": "পরবর্তী",
+    "hostControls": "উপস্থাপক নিয়ন্ত্রণ",
+    "zoneCountLabel": "অঞ্চলের সংখ্যা",
+    "soundOn": "শব্দ বন্ধ করুন",
+    "soundOff": "শব্দ চালু করুন",
+    "awardAria": "অঞ্চল {zone}-এ ১ পয়েন্ট দিন",
+    "awardAriaDisabled": "বাজারের পর পয়েন্ট দিন",
+    "awardedToast": "অঞ্চল {zone}: {score}",
+    "zoneAria": "অঞ্চল {zone}, {status}, {score} পয়েন্ট",
+    "announceWinner": "অঞ্চল {zone} আগে চেপেছে!",
+    "announceReady": "রাউন্ড রিসেট হয়েছে।",
+    "undo": "পূর্বাবস্থায় ফিরুন",
+    "shareApp": "লিংক শেয়ার করুন",
+    "shareText": "একটি ফোনে ২–৪ জনের জন্য অফলাইন কুইজ বাজার।",
+    "copiedToast": "লিংক কপি হয়েছে",
+    "howTitle": "খেলার নিয়ম",
+    "howStep1": "ফোন বা ট্যাবলেট টেবিলে রাখুন। খেলার সময় ভুল চাপ এড়াতে ? খুলে ২, ৩ বা ৪টি জোন বেছে নিন।",
+    "howStep2": "যে অঞ্চল আগে চাপে সেটি মিলিসেকেন্ডে লক হয়ে জ্বলে ওঠে ও আলাদা বেল বাজে। পরের চাপগুলোতে সময়ের ব্যবধান দেখায়।",
+    "howStep3": "পয়েন্ট দিয়ে পরের রাউন্ড শুরু করতে +1 চাপুন, দ্বিতীয়জনকে সুযোগ দিতে → চাপুন, অথবা রিসেট (Space / Enter) চাপুন।",
+    "howKeys": "কীবোর্ড: A / L / Q / P (বা 1–4) বাজার, Space / Enter রিসেট, ? সহায়তা, Esc বন্ধ।",
+    "prefsTitle": "পছন্দসমূহ",
+    "labelStyle": "অঞ্চল চিহ্ন",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "উপরের সারির দিক",
+    "orientTable": "বিপরীত খেলোয়াড়ের দিকে",
+    "orientUpright": "সব সোজা (প্রজেক্টর / পিসি)",
+    "showDeltaLabel": "মিলিসেকেন্ড ব্যবধান দেখান",
+    "wakeLockLabel": "স্ক্রিন চালু রাখুন",
+    "audioNote": "ডিভাইস সাইলেন্ট মোডে থাকলে শব্দ নাও শোনা যেতে পারে। স্ক্রিন চালু রাখা ব্রাউজারের ওপর নির্ভর করে।",
+    "testChimes": "বেল পরীক্ষা",
+    "clearScores": "সব স্কোর রিসেট",
+    "confirmClear": "নিশ্চিত করুন",
+    "scoresAlreadyZero": "সব স্কোর ইতিমধ্যেই ০",
+    "scoresCleared": "স্কোর রিসেট হয়েছে",
+    "privacyNote": "সবকিছু ডিভাইসেই চলে; কোনো তথ্য আপলোড হয় না।",
+    "crashNotice": "একটি অপ্রত্যাশিত ত্রুটি হয়েছে।",
+    "recoverReset": "রিসেট ও রিলোড",
+    "otherApps": "TaiOne-এর আরও অ্যাপ দেখুন ↗",
+    "otherAppsAria": "TaiOne-এর আরও অ্যাপ দেখুন (নতুন ট্যাব)",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "passBtn": "→ {zone}",
+    "passAria": "জোন {zone}-এ সুযোগ দিন",
+    "passedToast": "জোন {zone}-এ সুযোগ দেওয়া হয়েছে",
+    "wakeLockUnsupported": "এই ব্রাউজার বা সংযোগে স্ক্রিন চালু রাখা সমর্থিত নয়।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Bel kuis",
+    "scoreLabel": "POIN",
+    "tapToBuzz": "Siap",
+    "guardWait": "Tunggu…",
+    "firstPlace": "Ke-1!",
+    "lockedState": "Terkunci",
+    "resetRound": "Reset",
+    "nextRound": "Berikutnya",
+    "hostControls": "Kontrol pembawa acara",
+    "zoneCountLabel": "Jumlah zona",
+    "soundOn": "Bisukan suara",
+    "soundOff": "Aktifkan suara",
+    "awardAria": "Tambah 1 poin ke zona {zone}",
+    "awardAriaDisabled": "Tambah 1 poin setelah bel ditekan",
+    "awardedToast": "Zona {zone}: {score} poin",
+    "zoneAria": "Zona {zone}, {status}, {score} poin",
+    "announceWinner": "Zona {zone} menekan lebih dulu!",
+    "announceReady": "Ronde direset.",
+    "undo": "Urungkan",
+    "shareApp": "Bagikan tautan",
+    "shareText": "Bel kuis meja luring untuk 2–4 pemain di satu perangkat.",
+    "copiedToast": "Tautan disalin",
+    "howTitle": "Cara bermain",
+    "howStep1": "Letakkan ponsel atau tablet di meja. Buka ? untuk memilih 2, 3, atau 4 zona agar tidak tersentuh tak sengaja.",
+    "howStep2": "Sentuhan pertama langsung terkunci dalam milidetik, menyala, dan membunyikan lonceng unik. Sentuhan berikutnya menampilkan selisih waktu.",
+    "howStep3": "Ketuk +1 untuk memberi poin dan langsung lanjut ronde berikutnya, → untuk mengoper ke posisi kedua, atau Reset (Spasi / Enter).",
+    "howKeys": "Papan ketik: A / L / Q / P (atau 1–4) bel, Space / Enter reset, ? bantuan, Esc tutup.",
+    "prefsTitle": "Preferensi",
+    "labelStyle": "Label zona",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Arah baris atas",
+    "orientTable": "Menghadap pemain seberang",
+    "orientUpright": "Semua tegak (proyektor / PC)",
+    "showDeltaLabel": "Tampilkan selisih ms",
+    "wakeLockLabel": "Biarkan layar menyala",
+    "audioNote": "Suara bisa senyap jika mode hening aktif. Layar tetap menyala bergantung pada dukungan browser.",
+    "testChimes": "Uji suara",
+    "clearScores": "Reset semua skor",
+    "confirmClear": "Konfirmasi",
+    "scoresAlreadyZero": "Semua skor sudah 0",
+    "scoresCleared": "Skor direset",
+    "privacyNote": "Semuanya berjalan lokal. Skor dan pengaturan tidak pernah diunggah.",
+    "crashNotice": "Terjadi kesalahan tak terduga.",
+    "recoverReset": "Reset & muat ulang",
+    "otherApps": "Lihat aplikasi lain oleh TaiOne ↗",
+    "otherAppsAria": "Lihat aplikasi lain oleh TaiOne (tab baru)",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "passBtn": "→ {zone}",
+    "passAria": "Oper giliran ke zona {zone}",
+    "passedToast": "Giliran dioper ke zona {zone}",
+    "wakeLockUnsupported": "Tetap nyalakan layar tidak didukung di browser atau koneksi ini."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Chuông bấm thi",
+    "scoreLabel": "ĐIỂM",
+    "tapToBuzz": "Sẵn sàng",
+    "guardWait": "Chờ…",
+    "firstPlace": "Hạng 1!",
+    "lockedState": "Đã khóa",
+    "resetRound": "Đặt lại",
+    "nextRound": "Câu tiếp",
+    "hostControls": "Điều khiển MC",
+    "zoneCountLabel": "Số vùng",
+    "soundOn": "Tắt tiếng",
+    "soundOff": "Bật tiếng",
+    "awardAria": "Cộng 1 điểm cho vùng {zone}",
+    "awardAriaDisabled": "Cộng điểm sau khi có người bấm",
+    "awardedToast": "Vùng {zone}: {score} điểm",
+    "zoneAria": "Vùng {zone}, {status}, {score} điểm",
+    "announceWinner": "Vùng {zone} bấm trước tiên!",
+    "announceReady": "Đã đặt lại vòng.",
+    "undo": "Hoàn tác",
+    "shareApp": "Chia sẻ liên kết",
+    "shareText": "Chuông bấm thi đặt bàn ngoại tuyến cho 2–4 người chơi.",
+    "copiedToast": "Đã sao chép liên kết",
+    "howTitle": "Cách chơi",
+    "howStep1": "Đặt điện thoại hoặc máy tính bảng trên bàn. Mở ? để chọn 2, 3 hoặc 4 khu vực, tránh chạm nhầm khi đang chơi.",
+    "howStep2": "Lần bấm đầu tiên khóa tức thì theo mili giây, sáng đèn và phát chuông riêng. Các lần bấm sau hiển thị độ trễ.",
+    "howStep3": "Chạm +1 để cộng điểm và sang lượt mới ngay, chạm → để nhường quyền trả lời cho người thứ hai, hoặc Đặt lại (Space / Enter).",
+    "howKeys": "Bàn phím: A / L / Q / P (hoặc 1–4) bấm chuông, Space / Enter đặt lại, ? hướng dẫn, Esc đóng.",
+    "prefsTitle": "Tùy chọn",
+    "labelStyle": "Nhãn vùng",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "Hướng hàng trên",
+    "orientTable": "Hướng về người đối diện",
+    "orientUpright": "Tất cả xuôi chiều (máy chiếu / PC)",
+    "showDeltaLabel": "Hiện độ lệch ms",
+    "wakeLockLabel": "Giữ màn hình luôn sáng",
+    "audioNote": "Âm thanh có thể bị tắt khi thiết bị ở chế độ im lặng. Giữ màn hình sáng tùy thuộc hỗ trợ của trình duyệt.",
+    "testChimes": "Thử chuông",
+    "clearScores": "Đặt lại tất cả điểm",
+    "confirmClear": "Xác nhận",
+    "scoresAlreadyZero": "Tất cả điểm đang là 0",
+    "scoresCleared": "Đã đặt lại điểm",
+    "privacyNote": "Mọi thứ chạy cục bộ. Điểm và cài đặt không bao giờ tải lên.",
+    "crashNotice": "Đã xảy ra lỗi ngoài ý muốn.",
+    "recoverReset": "Đặt lại & tải lại",
+    "otherApps": "Xem ứng dụng khác của TaiOne ↗",
+    "otherAppsAria": "Xem ứng dụng khác của TaiOne (tab mới)",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "passBtn": "→ {zone}",
+    "passAria": "Chuyển lượt sang khu {zone}",
+    "passedToast": "Đã chuyển lượt sang khu {zone}",
+    "wakeLockUnsupported": "Trình duyệt hoặc kết nối này không hỗ trợ giữ màn hình luôn sáng."
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "ปุ่มกดตอบคำถาม",
+    "scoreLabel": "คะแนน",
+    "tapToBuzz": "พร้อม",
+    "guardWait": "รอสักครู่…",
+    "firstPlace": "ที่ 1!",
+    "lockedState": "ล็อกแล้ว",
+    "resetRound": "รีเซ็ต",
+    "nextRound": "ข้อถัดไป",
+    "hostControls": "แผงควบคุมพิธีกร",
+    "zoneCountLabel": "จำนวนช่อง",
+    "soundOn": "ปิดเสียง",
+    "soundOff": "เปิดเสียง",
+    "awardAria": "เพิ่ม 1 คะแนนให้ช่อง {zone}",
+    "awardAriaDisabled": "เพิ่มคะแนนหลังจากมีผู้กด",
+    "awardedToast": "ช่อง {zone}: {score} คะแนน",
+    "zoneAria": "ช่อง {zone}, {status}, {score} คะแนน",
+    "announceWinner": "ช่อง {zone} กดก่อน!",
+    "announceReady": "รีเซ็ตรอบแล้ว",
+    "undo": "เลิกทำ",
+    "shareApp": "แชร์ลิงก์",
+    "shareText": "ปุ่มกดตอบคำถามวางบนโต๊ะแบบออฟไลน์สำหรับ 2–4 คน",
+    "copiedToast": "คัดลอกลิงก์แล้ว",
+    "howTitle": "วิธีเล่น",
+    "howStep1": "วางโทรศัพท์หรือแท็บเล็ตบนโต๊ะ เปิด ? เพื่อเลือก 2, 3 หรือ 4 โซนโดยไม่เผลอกดพลาดระหว่างเล่น",
+    "howStep2": "ช่องที่กดก่อนจะล็อกทันทีระดับมิลลิวินาที สว่างขึ้น และมีเสียงกริ่งเฉพาะตัว ช่องอื่นจะแสดงเวลาที่ช้ากว่า",
+    "howStep3": "แตะ +1 เพื่อบวกคะแนนและเริ่มรอบถัดไปทันที แตะ → เพื่อส่งสิทธิ์ให้อันดับสอง หรือแตะรีเซ็ต (Space / Enter)",
+    "howKeys": "คีย์บอร์ด: A / L / Q / P (หรือ 1–4) กด, Space / Enter รีเซ็ต, ? วิธีใช้, Esc ปิด",
+    "prefsTitle": "การตั้งค่า",
+    "labelStyle": "ป้ายช่อง",
+    "labelsNumbers": "1 / 2 / 3 / 4",
+    "labelsLetters": "A / B / C / D",
+    "orientationLabel": "ทิศทางแถวบน",
+    "orientTable": "หันเข้าหาผู้เล่นฝั่งตรงข้าม",
+    "orientUpright": "ตั้งตรงทั้งหมด (โปรเจกเตอร์ / PC)",
+    "showDeltaLabel": "แสดงส่วนต่างมิลลิวินาที",
+    "wakeLockLabel": "เปิดหน้าจอค้างไว้",
+    "audioNote": "เสียงอาจเงียบหากเปิดโหมดปิดเสียง การเปิดหน้าจอค้างไว้ขึ้นอยู่กับการรองรับของเบราว์เซอร์",
+    "testChimes": "ทดสอบเสียง",
+    "clearScores": "รีเซ็ตคะแนนทั้งหมด",
+    "confirmClear": "ยืนยัน",
+    "scoresAlreadyZero": "คะแนนทั้งหมดเป็น 0 อยู่แล้ว",
+    "scoresCleared": "รีเซ็ตคะแนนแล้ว",
+    "privacyNote": "ทุกอย่างทำงานในเครื่อง ไม่มีการอัปโหลดคะแนนหรือการตั้งค่า",
+    "crashNotice": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
+    "recoverReset": "รีเซ็ตและโหลดใหม่",
+    "otherApps": "ดูแอปอื่นของ TaiOne ↗",
+    "otherAppsAria": "ดูแอปอื่นของ TaiOne (เปิดแท็บใหม่)",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "passBtn": "→ {zone}",
+    "passAria": "ส่งสิทธิ์ตอบให้โซน {zone}",
+    "passedToast": "ส่งสิทธิ์ตอบให้โซน {zone} แล้ว",
+    "wakeLockUnsupported": "เบราว์เซอร์หรือการเชื่อมต่อนี้ไม่รองรับการเปิดหน้าจอค้างไว้"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Synthesized Web Audio desk-bell chimes (zero external audio files, 100% offline).
+// Never plays silent keep-alive audio. Suspends cleanly when backgrounded or muted.
+const BuzzerAudio = (() => {
+  let ctx = null;
+
+  const profiles = [
+    // Zone 1: bright warm brass desk bell (F5 + harmonic overtones)
+    { freqs: [698.46, 1396.91, 2093.0], gains: [0.32, 0.13, 0.05], decay: 0.62, type: 'sine' },
+    // Zone 2: crisp wooden chime (D5 + perfect fifth)
+    { freqs: [587.33, 880.0, 1760.0], gains: [0.30, 0.14, 0.04], decay: 0.56, type: 'triangle' },
+    // Zone 3: clear silver bell (G5 + shimmer)
+    { freqs: [783.99, 1567.98, 2349.32], gains: [0.28, 0.12, 0.05], decay: 0.60, type: 'sine' },
+    // Zone 4: mellow low copper bell (A4 + overtones)
+    { freqs: [440.0, 659.25, 1318.51], gains: [0.34, 0.15, 0.05], decay: 0.68, type: 'triangle' }
+  ];
+
+  function getContext() {
+    if (ctx) return ctx;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    try {
+      ctx = new AudioCtor();
+    } catch {
+      ctx = null;
+    }
+    return ctx;
+  }
+
+  function unlock() {
+    const audio = getContext();
+    if (!audio) return null;
+    if (audio.state === 'suspended') {
+      audio.resume().catch(() => {});
+    }
+    return audio;
+  }
+
+  function playWin(zoneIndex) {
+    const audio = unlock();
+    if (!audio) return;
+    const profile = profiles[zoneIndex] || profiles[0];
+    const now = audio.currentTime;
+
+    const master = audio.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.95, now + 0.006);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + profile.decay);
+    master.connect(audio.destination);
+
+    profile.freqs.forEach((freq, i) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = i === 0 ? profile.type : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(profile.gains[i], now);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now);
+      osc.stop(now + profile.decay + 0.04);
+    });
+  }
+
+  function playAward() {
+    const audio = unlock();
+    if (!audio) return;
+    const now = audio.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(start);
+      osc.stop(start + 0.19);
+    });
+  }
+
+  function playReset() {
+    const audio = unlock();
+    if (!audio) return;
+    const now = audio.currentTime;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.06);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  function suspend() {
+    if (ctx && ctx.state === 'running') {
+      ctx.suspend().catch(() => {});
+    }
+  }
+
+  function close() {
+    if (!ctx) return;
+    const current = ctx;
+    ctx = null;
+    current.close().catch(() => {});
+  }
+
+  return { playWin, playAward, playReset, suspend, close };
+})();
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const APP_SLUG = 'quiz-buzzer';
+const LANG_KEY = APP_SLUG + '.language';
+const STATE_KEY = APP_SLUG + '.state';
+const SCHEMA_VERSION = 1;
+const RESET_GUARD_MS = 120;
+const AWARD_DEBOUNCE_MS = 220;
+const ZONE_LETTER_KEYS = ['a', 'l', 'q', 'p'];
+const KEY_HINTS = ['A', 'L', 'Q', 'P'];
+const NUMBER_LABELS = ['1', '2', '3', '4'];
+const LETTER_LABELS = ['A', 'B', 'C', 'D'];
+const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
+
+const DEFAULT_STATE = () => ({
+  schemaVersion: SCHEMA_VERSION,
+  zoneCount: 4,
+  soundOn: true,
+  labelMode: 'numbers',
+  orientMode: 'table',
+  showDelta: true,
+  wakeLock: false,
+  scores: [0, 0, 0, 0]
+});
+
+function safeStorageGet(key) {
+  try { return localStorage.getItem('archive:quiz-buzzer:v002:' + key); } catch { return null; }
+}
+
+function safeStorageSet(key, value) {
+  try { localStorage.setItem('archive:quiz-buzzer:v002:' + key, value); return true; } catch { return false; }
+}
+
+function safeStorageRemove(key) {
+  try { localStorage.removeItem('archive:quiz-buzzer:v002:' + key); } catch {}
+}
+
+function loadState() {
+  const base = DEFAULT_STATE();
+  const raw = safeStorageGet(STATE_KEY);
+  if (!raw) return base;
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch { return base; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
+
+  const zoneCount = [2, 3, 4].includes(parsed.zoneCount) ? parsed.zoneCount : 4;
+  const soundOn = typeof parsed.soundOn === 'boolean' ? parsed.soundOn : true;
+  const labelMode = parsed.labelMode === 'letters' ? 'letters' : 'numbers';
+  const orientMode = parsed.orientMode === 'upright' ? 'upright' : 'table';
+  const showDelta = typeof parsed.showDelta === 'boolean' ? parsed.showDelta : true;
+  const wakeLock = typeof parsed.wakeLock === 'boolean' ? parsed.wakeLock : false;
+  const scores = Array.isArray(parsed.scores) && parsed.scores.length === 4
+    ? parsed.scores.map(v => (Number.isInteger(v) && v >= 0 && v <= 99999 ? v : 0))
+    : [0, 0, 0, 0];
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    zoneCount,
+    soundOn,
+    labelMode,
+    orientMode,
+    showDelta,
+    wakeLock,
+    scores
+  };
+}
+
+let state = loadState();
+
+// Round runtime state (transient, not persisted)
+let winner = null;           // null or zoneIndex (0..3)
+let winnerTime = 0;          // performance.now() timestamp of first lock
+let guardUntil = 0;          // brief post-reset guard against accidental hold-over presses
+let guardTimer = null;
+let lastAwardAt = 0;
+let deltas = [null, null, null, null]; // ms behind winner for each zone
+let passedZones = new Set(); // zones that already yielded turn in current round
+let toastTimer = null;
+let undoHandler = null;
+let clearConfirmTimer = null;
+let wakeLockSentinel = null;
+let wakeLockFailed = false;
+
+function isRoundIdle() {
+  return winner === null && state.scores.every(s => s === 0);
+}
+
+function activeZones() {
+  if (state.zoneCount === 2) return [0, 2];
+  if (state.zoneCount === 3) return [0, 2, 3];
+  return [0, 1, 2, 3];
+}
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function dict() {
+  return messages[currentLang()] || messages.en;
+}
+
+function zoneLabel(index) {
+  const active = activeZones();
+  const displayPos = active.indexOf(index);
+  if (displayPos === -1) return String(index + 1);
+  return state.labelMode === 'letters'
+    ? LETTER_LABELS[displayPos]
+    : NUMBER_LABELS[displayPos];
+}
+
+function saveState() {
+  state.schemaVersion = SCHEMA_VERSION;
+  safeStorageSet(STATE_KEY, JSON.stringify(state));
+}
+
+// Language setup
+const language = el('language');
+const helpDialog = el('helpDialog');
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+if (!choice) choice = matchLanguage(safeStorageGet(LANG_KEY));
+
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  language.add(new Option(text.name, code));
+}
+
+// Show release version with Beta tag (keeping RELEASE clean for SW & tooling)
+el('version').textContent = RELEASE + ' · Beta';
+
+function hideToast() {
+  const box = el('toast');
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  undoHandler = null;
+  if (typeof box.hidePopover === 'function') {
+    try { box.hidePopover(); } catch {}
+  }
+  box.hidden = true;
+}
+
+function showToast(text, onUndo) {
+  const box = el('toast');
+  const label = el('toastText');
+  const undoBtn = el('toastUndo');
+  if (toastTimer) clearTimeout(toastTimer);
+  label.textContent = text;
+  undoHandler = typeof onUndo === 'function' ? onUndo : null;
+  undoBtn.hidden = !undoHandler;
+  box.hidden = false;
+  if (typeof box.showPopover === 'function') {
+    try { box.showPopover(); } catch {}
+  }
+  toastTimer = setTimeout(hideToast, undoHandler ? 4200 : 1800);
+}
+
+function announce(text) {
+  const live = el('srStatus');
+  live.textContent = '';
+  requestAnimationFrame(() => { live.textContent = text; });
+}
+
+function formatText(template, vars) {
+  return String(template || '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+}
+
+function renderZone(index) {
+  const btn = el('zone' + index);
+  const t = dict();
+  const label = zoneLabel(index);
+  const badge = el('badge' + index);
+  const scoreEl = el('score' + index);
+  const stateEl = el('state' + index);
+  const deltaEl = el('delta' + index);
+  const keyHint = el('keyHint' + index);
+  const chimeChip = el('chime' + index);
+
+  const active = activeZones();
+  const displayPos = active.indexOf(index);
+  const visible = displayPos !== -1;
+
+  badge.textContent = label;
+  keyHint.textContent = visible ? KEY_HINTS[index] + ' · ' + (displayPos + 1) : KEY_HINTS[index];
+  scoreEl.textContent = String(state.scores[index]);
+
+  if (chimeChip) {
+    chimeChip.textContent = visible ? label : NUMBER_LABELS[index];
+    chimeChip.hidden = !visible;
+  }
+
+  let status = 'ready';
+  let statusText = t.tapToBuzz;
+  let deltaText = '\u00a0';
+
+  const inGuard = winner === null && performance.now() < guardUntil;
+  if (inGuard) {
+    status = 'cooldown';
+    statusText = t.guardWait;
+  } else if (winner === index) {
+    status = 'winner';
+    statusText = t.firstPlace;
+    deltaText = deltas[index] !== null ? '+' + deltas[index] + ' ms' : '0 ms';
+  } else if (winner !== null) {
+    if (passedZones.has(index)) {
+      status = 'passed';
+      statusText = t.lockedState;
+      deltaText = deltas[index] !== null && state.showDelta ? '+' + deltas[index] + ' ms' : '\u00a0';
+    } else if (deltas[index] !== null && state.showDelta) {
+      status = 'late';
+      statusText = t.lockedState;
+      deltaText = '+' + deltas[index] + ' ms';
+    } else {
+      status = 'locked';
+      statusText = t.lockedState;
+      deltaText = '\u00a0';
+    }
+  }
+
+  btn.dataset.status = status;
+  btn.setAttribute('aria-label', formatText(t.zoneAria, { zone: label, status: statusText, score: state.scores[index] }));
+  stateEl.textContent = statusText;
+  deltaEl.textContent = deltaText;
+}
+
+function nextRunnerUp() {
+  if (winner === null) return null;
+  let best = null;
+  let bestDelta = Infinity;
+  for (const idx of activeZones()) {
+    if (idx === winner || passedZones.has(idx)) continue;
+    const d = deltas[idx];
+    if (d !== null && d < bestDelta) {
+      bestDelta = d;
+      best = idx;
+    }
+  }
+  return best;
+}
+
+function updateWakeLockUI() {
+  const toggle = el('wakeLockToggle');
+  const note = el('wakeLockNote');
+  const t = dict();
+  if (!wakeLockSupported) {
+    state.wakeLock = false;
+    toggle.checked = false;
+    toggle.disabled = true;
+    if (note) note.textContent = t.wakeLockUnsupported;
+    return;
+  }
+  toggle.disabled = false;
+  toggle.checked = state.wakeLock;
+  if (note) note.textContent = wakeLockFailed ? t.wakeLockUnsupported : t.audioNote;
+}
+
+function renderBoard() {
+  const t = dict();
+  const app = el('app');
+  const board = el('board');
+  app.dataset.count = String(state.zoneCount);
+  app.dataset.state = winner === null ? 'ready' : 'locked';
+  board.dataset.count = String(state.zoneCount);
+  board.dataset.rotate = state.orientMode;
+
+  for (let i = 0; i < 4; i++) renderZone(i);
+
+  for (const n of [2, 3, 4]) {
+    const seg = el('count' + n);
+    seg.setAttribute('aria-pressed', String(state.zoneCount === n));
+  }
+
+  const awardBtn = el('award');
+  awardBtn.disabled = winner === null;
+  awardBtn.setAttribute('aria-label',
+    winner === null
+      ? t.awardAriaDisabled
+      : formatText(t.awardAria, { zone: zoneLabel(winner) })
+  );
+  el('awardText').textContent = winner === null ? '+1' : '+1 · ' + zoneLabel(winner);
+
+  const runnerUp = nextRunnerUp();
+  const passBtn = el('passBtn');
+  passBtn.hidden = runnerUp === null;
+  if (runnerUp !== null) {
+    const nextLabel = zoneLabel(runnerUp);
+    el('passText').textContent = formatText(t.passBtn, { zone: nextLabel });
+    passBtn.setAttribute('aria-label', formatText(t.passAria, { zone: nextLabel }));
+  }
+
+  const resetBtn = el('reset');
+  resetBtn.dataset.active = String(winner !== null);
+  el('resetText').textContent = winner === null ? t.resetRound : t.nextRound;
+  resetBtn.setAttribute('aria-label', winner === null ? t.resetRound : t.nextRound);
+
+  const soundBtn = el('soundToggle');
+  soundBtn.setAttribute('aria-pressed', String(state.soundOn));
+  soundBtn.setAttribute('aria-label', state.soundOn ? t.soundOn : t.soundOff);
+  el('soundIconOn').hidden = !state.soundOn;
+  el('soundIconOff').hidden = state.soundOn;
+
+  el('labelMode').value = state.labelMode;
+  el('orientMode').value = state.orientMode;
+  el('showDelta').checked = state.showDelta;
+  updateWakeLockUI();
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+
+  el('language').setAttribute('aria-label', t.language);
+  el('help').setAttribute('aria-label', t.help);
+  el('close').setAttribute('aria-label', t.close);
+  el('hostConsole').setAttribute('aria-label', t.hostControls);
+  el('countGroup').setAttribute('aria-label', t.zoneCountLabel);
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (Object.hasOwn(t, key)) node.textContent = t[key];
+  }
+
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: APP_SLUG, v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+
+  const other = el('otherApps');
+  if (other) {
+    other.setAttribute('aria-label', t.otherAppsAria);
+  }
+
+  renderBoard();
+}
+
+function triggerBuzz(zoneIndex, eventTime) {
+  if (!activeZones().includes(zoneIndex)) return;
+  const now = performance.now();
+
+  // Brief post-reset guard stops fingers held down from accidental false trigger
+  if (winner === null && now < guardUntil) return;
+
+  if (winner === null) {
+    winner = zoneIndex;
+    winnerTime = typeof eventTime === 'number' && eventTime > 0 && eventTime <= now + 50
+      ? eventTime
+      : now;
+    deltas = [null, null, null, null];
+    passedZones.clear();
+    if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
+      BuzzerAudio.playWin(zoneIndex);
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate(28); } catch {}
+    }
+    renderBoard();
+    announce(formatText(dict().announceWinner, { zone: zoneLabel(zoneIndex) }));
+    return;
+  }
+
+  // Subsequent presses by other players record millisecond gap without overriding winner
+  if (zoneIndex !== winner && !passedZones.has(zoneIndex) && deltas[zoneIndex] === null) {
+    const pressTime = typeof eventTime === 'number' && eventTime >= winnerTime && eventTime <= now + 50
+      ? eventTime
+      : now;
+    deltas[zoneIndex] = Math.max(1, Math.round(pressTime - winnerTime));
+    renderBoard();
+  }
+}
+
+function resetRound(playSound = true) {
+  const now = performance.now();
+  winner = null;
+  winnerTime = 0;
+  deltas = [null, null, null, null];
+  passedZones.clear();
+  guardUntil = now + RESET_GUARD_MS;
+
+  if (guardTimer) clearTimeout(guardTimer);
+  guardTimer = setTimeout(() => {
+    guardTimer = null;
+    if (winner === null) renderBoard();
+  }, RESET_GUARD_MS + 10);
+
+  if (playSound && state.soundOn && typeof BuzzerAudio !== 'undefined') {
+    BuzzerAudio.playReset();
+  }
+  renderBoard();
+  announce(dict().announceReady);
+}
+
+function passToRunnerUp() {
+  const next = nextRunnerUp();
+  if (next === null) return;
+  const prevWinner = winner;
+  const prevPassed = new Set(passedZones);
+  passedZones.add(prevWinner);
+  winner = next;
+  if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
+    BuzzerAudio.playWin(next);
+  }
+  renderBoard();
+  const label = zoneLabel(next);
+  announce(formatText(dict().passedToast, { zone: label }));
+  showToast(formatText(dict().passedToast, { zone: label }), () => {
+    winner = prevWinner;
+    passedZones = prevPassed;
+    renderBoard();
+  });
+}
+
+function awardWinner() {
+  if (winner === null) return;
+  const now = performance.now();
+  if (now - lastAwardAt < AWARD_DEBOUNCE_MS) return;
+  lastAwardAt = now;
+
+  const target = winner;
+  const previous = state.scores[target];
+  state.scores[target] = Math.min(99999, previous + 1);
+  saveState();
+  if (state.soundOn && typeof BuzzerAudio !== 'undefined') {
+    BuzzerAudio.playAward();
+  }
+  const label = zoneLabel(target);
+  resetRound(false);
+  showToast(formatText(dict().awardedToast, { zone: label, score: state.scores[target] }), () => {
+    state.scores[target] = previous;
+    lastAwardAt = 0;
+    saveState();
+    renderBoard();
+  });
+}
+
+function setZoneCount(nextCount) {
+  if (![2, 3, 4].includes(nextCount) || state.zoneCount === nextCount) return;
+  state.zoneCount = nextCount;
+  saveState();
+  resetRound(false);
+}
+
+function hideClearConfirm() {
+  if (clearConfirmTimer) {
+    clearTimeout(clearConfirmTimer);
+    clearConfirmTimer = null;
+  }
+  el('confirmClearScores').hidden = true;
+  el('clearScores').hidden = false;
+}
+
+async function syncWakeLock() {
+  if (!wakeLockSupported) {
+    state.wakeLock = false;
+    updateWakeLockUI();
+    return;
+  }
+  if (!state.wakeLock) {
+    wakeLockFailed = false;
+    if (wakeLockSentinel) {
+      const current = wakeLockSentinel;
+      wakeLockSentinel = null;
+      await current.release().catch(() => {});
+    }
+    updateWakeLockUI();
+    return;
+  }
+  if (document.visibilityState !== 'visible') {
+    updateWakeLockUI();
+    return;
+  }
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockFailed = false;
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+    });
+  } catch {
+    wakeLockSentinel = null;
+    wakeLockFailed = true;
+    state.wakeLock = false;
+    saveState();
+  }
+  updateWakeLockUI();
+}
+
+async function shareApp() {
+  const t = dict();
+  const url = location.protocol === 'file:'
+    ? 'https://peterkuo.github.io/' + APP_SLUG + '/'
+    : location.origin + location.pathname;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.appTitle, text: t.shareText, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      showToast(t.copiedToast);
+      return;
+    }
+  } catch {}
+  showToast(url);
+}
+
+// Wire controls
+for (let i = 0; i < 4; i++) {
+  const btn = el('zone' + i);
+  btn.addEventListener('pointerdown', event => {
+    if (event.button > 0) return;
+    triggerBuzz(i, performance.now());
+  });
+  // Support assistive click / keyboard activation without double firing after pointerdown
+  btn.addEventListener('click', event => {
+    if (event.detail === 0) triggerBuzz(i, performance.now());
+  });
+  const chime = el('chime' + i);
+  chime.onclick = () => {
+    if (typeof BuzzerAudio !== 'undefined') BuzzerAudio.playWin(i);
+  };
+}
+
+for (const n of [2, 3, 4]) {
+  el('count' + n).onclick = () => setZoneCount(n);
+}
+
+el('award').onclick = awardWinner;
+el('passBtn').onclick = passToRunnerUp;
+el('reset').onclick = () => resetRound(true);
+
+el('soundToggle').onclick = () => {
+  state.soundOn = !state.soundOn;
+  saveState();
+  if (!state.soundOn && typeof BuzzerAudio !== 'undefined') BuzzerAudio.suspend();
+  renderBoard();
+};
+
+el('labelMode').onchange = event => {
+  state.labelMode = event.target.value === 'letters' ? 'letters' : 'numbers';
+  saveState();
+  renderBoard();
+};
+
+el('orientMode').onchange = event => {
+  state.orientMode = event.target.value === 'upright' ? 'upright' : 'table';
+  saveState();
+  renderBoard();
+};
+
+el('showDelta').onchange = event => {
+  state.showDelta = Boolean(event.target.checked);
+  saveState();
+  renderBoard();
+};
+
+el('wakeLockToggle').onchange = event => {
+  state.wakeLock = Boolean(event.target.checked);
+  saveState();
+  syncWakeLock();
+};
+
+el('clearScores').onclick = () => {
+  if (state.scores.every(s => s === 0)) {
+    showToast(dict().scoresAlreadyZero);
+    return;
+  }
+  el('clearScores').hidden = true;
+  el('confirmClearScores').hidden = false;
+  if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+  clearConfirmTimer = setTimeout(hideClearConfirm, 5000);
+};
+
+el('confirmClearScores').onclick = () => {
+  const backup = state.scores.slice();
+  state.scores = [0, 0, 0, 0];
+  saveState();
+  hideClearConfirm();
+  renderBoard();
+  showToast(dict().scoresCleared, () => {
+    state.scores = backup;
+    saveState();
+    renderBoard();
+  });
+};
+
+el('toastUndo').onclick = () => {
+  const fn = undoHandler;
+  hideToast();
+  if (fn) fn();
+};
+
+el('shareBtn').onclick = shareApp;
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  if (choice) safeStorageSet(LANG_KEY, choice);
+  else safeStorageRemove(LANG_KEY);
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => {
+  if (!choice) translate();
+});
+
+el('help').onclick = () => {
+  hideClearConfirm();
+  helpDialog.showModal();
+};
+
+helpDialog.addEventListener('close', hideClearConfirm);
+
+// Keyboard shortcuts
+document.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const targetTag = event.target?.tagName?.toLowerCase();
+  const inForm = targetTag === 'select' || targetTag === 'input' || targetTag === 'textarea';
+
+  if (event.key === '?' && !helpDialog.open && !inForm) {
+    event.preventDefault();
+    hideClearConfirm();
+    helpDialog.showModal();
+    return;
+  }
+
+  if (helpDialog.open || inForm) return;
+
+  const lower = event.key.toLowerCase();
+  const inBoard = Boolean(event.target?.closest?.('#board'));
+  if (lower === ' ' || (lower === 'enter' && (targetTag !== 'button' || inBoard || winner !== null))) {
+    event.preventDefault();
+    if (!event.repeat) resetRound(true);
+    return;
+  }
+
+  if (event.repeat) return;
+
+  // Dynamic 1–4 mapping follows currently active zones (2-zone: 1→zone0, 2→zone2; 3-zone: 1→zone0, 2→zone2, 3→zone3)
+  if (lower >= '1' && lower <= '4') {
+    const active = activeZones();
+    const mapped = active[Number(lower) - 1];
+    if (mapped !== undefined) {
+      event.preventDefault();
+      triggerBuzz(mapped, performance.now());
+    }
+    return;
+  }
+
+  // Letter keys stay bound to physical seat positions (A / L / Q / P)
+  const letterIdx = ZONE_LETTER_KEYS.indexOf(lower);
+  if (letterIdx !== -1 && activeZones().includes(letterIdx)) {
+    event.preventDefault();
+    triggerBuzz(letterIdx, performance.now());
+  }
+});
+
+// Lifecycle hygiene (release audio & re-acquire wake lock when returning)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (typeof BuzzerAudio !== 'undefined') BuzzerAudio.suspend();
+  } else {
+    syncWakeLock();
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (typeof BuzzerAudio !== 'undefined') BuzzerAudio.close();
+});
+
+// Global error escape hatch
+function showCrashBanner() {
+  const bar = el('crashBar');
+  if (bar) bar.hidden = false;
+}
+window.addEventListener('error', showCrashBanner);
+window.addEventListener('unhandledrejection', showCrashBanner);
+el('crashRecover').onclick = () => {
+  safeStorageRemove(STATE_KEY);
+  safeStorageRemove(LANG_KEY);
+  state = DEFAULT_STATE();
+  choice = null;
+  winner = null;
+  winnerTime = 0;
+  deltas = [null, null, null, null];
+  passedZones.clear();
+  const bar = el('crashBar');
+  if (bar) bar.hidden = true;
+  translate();
+  showToast(dict().announceReady);
+};
+
+translate();
+syncWakeLock();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'quiz-buzzer-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
